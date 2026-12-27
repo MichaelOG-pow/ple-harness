@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import posixpath
+import re
 import time
 from typing import Any
 
@@ -42,6 +44,35 @@ from ple_tools import (
     parse_text_calls,
     text_protocol_help,
 )
+
+FENCE = re.compile(r"<fence>(?:bash|sh|shell)?[ \t]*\n(.*?)<fence>", re.S)
+LITERAL = re.compile(
+    r"(?:entire|whole|full) content (?:is|should be|must be)(?: the single line| exactly)?:?\s*\n+([^\n]+)",
+    re.I,
+)
+
+
+def bash_fences(text: str) -> list[str]:
+  parts = (text or "").split(chr(96) * 3)
+  out = []
+  for i in range(1, len(parts) - 1, 2):
+    block = parts[i]
+    head, _, body = block.partition("\n")
+    lang = head.strip().lower()
+    if lang in ("", "bash", "sh", "shell") and body.strip():
+      out.append(body.strip())
+  return out
+
+
+def literal_content(instruction: str) -> str | None:
+  m = LITERAL.search(instruction)
+  if not m:
+    return None
+  value = m.group(1).strip()
+  if value.startswith(chr(96)) and value.endswith(chr(96)) and len(value) > 1:
+    value = value[1:-1]
+  return value if 0 < len(value) <= 200 else None
+
 
 PLAN_SHARE = 0.12  # planner may use time until this share of the task is gone
 WORK_UNTIL_LEFT = 0.30  # worker wraps up when this share of time is left
@@ -179,6 +210,9 @@ class Runner:
     self.plan = ""
     self.notes: list[str] = []
     self.verdicts: list[str] = []
+    self.replies: list[str] = []
+    self.commands: set[str] = set()
+    self.recoveries = 0
 
   async def log(self, text: str) -> None:
     await self.session.log(text[:4000])
@@ -248,6 +282,7 @@ class Runner:
         text_calls = False
       if content.strip():
         last_text = content.strip()
+        self.replies.append(last_text)
       if calls:
         if self.client.native_tools and not text_calls:
           messages.append({
@@ -259,6 +294,8 @@ class Runner:
           messages.append({"role": "assistant", "content": content})
         results = []
         for call in calls[:6]:
+          if call["name"] == "bash":
+            self.commands.add(str(call["arguments"].get("command", "")).strip())
           result = await self.toolbox.run(call["name"], call["arguments"], read_only)
           results.append((call, result))
         if self.client.native_tools and not text_calls:
@@ -352,6 +389,56 @@ class Runner:
 
   # -- main ------------------------------------------------------------------
 
+  async def unfinished(self) -> list:
+    await ple_intake.refresh(self.session, self.deliverables)
+    gaps = list(ple_intake.missing_outputs(self.deliverables))
+    gaps += [d for d in self.deliverables if d.drafted and d.exists and d not in gaps]
+    return gaps
+
+  async def recover(self) -> None:
+    """Last resort when tracked deliverables are still missing or placeholders.
+
+    1. Run shell commands the model wrote in bash code blocks but never executed
+       (only blocks that mention a missing deliverable's filename).
+    2. If the instruction itself states the file's entire literal content and
+       exactly one output file is still unfinished, write that content.
+    """
+    if self.recoveries >= 2 or self.session.cancelled.is_set():
+      return
+    gaps = await self.unfinished()
+    if not gaps:
+      return
+    self.recoveries += 1
+    names = {posixpath.basename(d.path) for d in gaps}
+    for reply in reversed(self.replies[-30:]):
+      for block in bash_fences(reply):
+        if block in self.commands or len(block) > 4000:
+          continue
+        if not any(n in block for n in names):
+          continue
+        self.commands.add(block)
+        await self.log(f"recover: running a bash block the model wrote but did not execute: {block[:200]}")
+        try:
+          await self.session.exec(block, timeout_sec=120)
+        except taskbridge.TaskError as exc:
+          await self.log(f"recover: block failed: {exc}")
+      if not await self.unfinished():
+        return
+    gaps = await self.unfinished()
+    outputs = [d for d in self.deliverables if d.kind == "output"]
+    literal = literal_content(self.session.instruction)
+    if literal and len(gaps) == 1 and len(outputs) == 1 and gaps[0] is outputs[0]:
+      d = gaps[0]
+      ext = posixpath.basename(d.path).rsplit(".", 1)[-1].lower()
+      if ext in ("txt", "md", "csv", "json", "yaml", "yml"):
+        await self.log(f"recover: writing the literal content stated in the instruction to {d.path}")
+        try:
+          await self.session.write_file(d.path, literal + "\n")
+          d.drafted = False
+        except taskbridge.TaskError as exc:
+          await self.log(f"recover: write failed: {exc}")
+
+
   async def solve(self) -> str:
     s = self.session
     task = s.instruction
@@ -417,6 +504,7 @@ class Runner:
         "work", WORKER, work_user, worker_tools, False, work_stop, MAX_TURNS["work"]
     )
     s.final_message = self.progress_summary()
+    await self.recover()
 
     # 4. Verify and repair
     for rnd in range(self.config.max_fix_rounds):
@@ -473,6 +561,7 @@ class Runner:
       self.summary = new_summary or self.summary
       s.final_message = self.progress_summary()
 
+    await self.recover()
     await ple_intake.refresh(s, self.deliverables)
     final = self.final_message()
     s.final_message = final
