@@ -1,0 +1,13 @@
+# PLE agent harness entry: plan -> work -> fresh-context verify.
+# model_api names the Google-sponsored model used for Stage 2 scoring.
+# For zero-cost local development, run the kit with
+#   --model-base-url http://localhost:8095/v1
+# or set PLE_LOCAL_MODEL_URL in the serve environment (see README.md).
+name: ple-plan-verify-tracker
+model_api: google-cloud/gemini-4-neon
+install: >-
+  uv venv --python 3.12 /opt/harness/venv
+  && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
+serve: /opt/harness/venv/bin/python {src}/serve.py
+env:
+  PLE_MAX_OUTPUT_TOKENS: "32000"

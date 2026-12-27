@@ -1,0 +1,1 @@
+{"instruction": "Create a file named `hello.txt` in the current working directory (`/app`) whose entire content is the single line:\n\nHELLO\n\nDo not create any other files. When the file exists, reply with the word done and stop.", "limits": {"agent_timeout_sec": 600, "exec_timeout_sec": 600, "max_output_bytes": 100000, "max_write_bytes": 10000000}}
