@@ -92,6 +92,9 @@ def _read_response(resp) -> dict[str, Any]:
         )
         if tc.get("id"):
           slot["id"] = tc["id"]
+        # Gemini 3 requires the thought signature to be echoed on the next turn.
+        if tc.get("extra_content") is not None:
+          slot["extra_content"] = tc["extra_content"]
         fn = tc.get("function") or {}
         if fn.get("name"):
           slot["function"]["name"] += fn["name"] if not slot["function"]["name"] else ""
