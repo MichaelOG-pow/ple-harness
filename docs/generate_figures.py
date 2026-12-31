@@ -197,11 +197,11 @@ def make_fig2_score_vs_cost(scores, traj):
         label = p["id"].replace("data-hall-", "dh-").replace("data-center-", "dc-").replace("-diaphragm-shear", "-shear")
         ha = "right" if p["tokens_m"] > 4.6 else "left"
         dx = -0.5 if ha == "right" else 0.5
-        dy = -1.2 if "cooling-water" in p["id"] else 0.5
+        dy = -1.3 if "roof-deck" in p["id"] else (0.5 if "cooling-water" not in p["id"] else -1.1); ha = "right" if (p["tokens_m"] > 4.6 or "cooling-water" in p["id"]) else "left"; dx = -0.5 if ha == "right" else 0.5
         ax1.annotate(label, (p["tokens_m"], p["score"]), xytext=(dx, dy),
                      textcoords="offset fontsize", fontsize=7.4, color=NAVY, ha=ha)
     if zero_pts:
-        ax1.annotate(f"{len(zero_pts)} zero-score tasks (0–2M tok):\nIFC schema & guide-spec failures",
+        ax1.annotate(f"{len(zero_pts)} zero-score tasks (0–2M tok):\nIFC schema, guide-spec & quota failures",
                      (1.0, 0.0), xytext=(0.45, 0.016), fontsize=7.5, color=RED,
                      bbox=dict(boxstyle="round,pad=0.3", fc="#FEF2F2", ec=RED, lw=0.8))
     ax1.axvline(2.5, color=BLUE, linestyle="--", lw=1.3, alpha=0.75)
@@ -250,7 +250,7 @@ def make_fig3_failure_breakdown(dev_tasks, scores):
     # Categorize all 29 tasks
     domains = ["Structural engineering", "Civil engineering", "Electrical engineering", "Mechanical engineering"]
     short_dom = ["Structural", "Civil", "Electrical", "Mechanical"]
-    cats = ["Scored (> 0)", "Zero: IFC/Schema", "Zero: Guide/Other", "Pending / Quota"]
+    cats = ["Scored (> 0)", "Zero: IFC/Schema", "Zero: Guide/Quota", "Pending / Quota"]
     cat_colors = [GREEN, RED, AMBER, "#CBD5E1"]
 
     counts = {c: [0, 0, 0, 0] for c in cats}
@@ -267,7 +267,7 @@ def make_fig3_failure_breakdown(dev_tasks, scores):
             if tid in ("data-center-site-model", "data-hall-mep-routing", "data-hall-mep-routing-offset"):
                 counts["Zero: IFC/Schema"][didx] += 1
             else:
-                counts["Zero: Guide/Other"][didx] += 1
+                counts["Zero: Guide/Quota"][didx] += 1
         else:
             counts["Pending / Quota"][didx] += 1
 

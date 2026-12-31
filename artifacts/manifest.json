@@ -1,20 +1,22 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-31T09:37:43Z",
+  "created": "2026-12-31T10:35:50Z",
   "harness": {
     "name": "ple-plan-verify-tracker",
     "model_api": "google-cloud/gemini-4-neon",
-    "tree": "cf2393633eddc7583df2414db2961089d204bba454879d3c8b3d18db2ec17250",
+    "tree": "332b118439c2ac14bbd6fc50fb49c0cba2e1ba55b07d0e6719bcd0eaad52f94c",
     "files": {
       ".gitignore": "100644 c80393ae7db50fe18feb0dab2e5bf6f85573d96f",
       "LICENSE": "100644 de4632b51b4c6eb31072a1d858b764af26be54bd",
       "README.md": "100644 d75feaccf747dcf65940ca7d67c93cfc686ab535",
-      "docs/figures/cover.png": "100644 3d7f0df0e58b2d607172cd0c5e89522452a20a7d",
+      "docs/figures/cover.png": "100644 895e2a127bcd4c1555c83b06284f3c2bae2a6c48",
       "docs/figures/fig1_architecture.png": "100644 ed732c4ba9b3805c1baa2ee83f2d548d02806207",
-      "docs/figures/fig2_score_vs_cost.png": "100644 1b54963a2619b6ddf4b2d83b9813d5de5521c2b9",
-      "docs/figures/fig3_failure_breakdown.png": "100644 37b1ff3f5857e98667afbe6741b7a67ebfe6974d",
-      "docs/generate_figures.py": "100644 181eec33d45b2eee93acc5927c1bee6517836854",
+      "docs/figures/fig2_score_vs_cost.png": "100644 303acdcc92587a7d774c2d70c63ed9d6113fc76e",
+      "docs/figures/fig3_failure_breakdown.png": "100644 a2a6557bff7c88202e5a2044157b919603746e0f",
+      "docs/generate_figures.py": "100644 5970e97cdfe7c8113f895fe9e9de51e169841498",
+      "docs/kaggle_submission_checklist.md": "100644 6b30d83c13c0edfb43bb2dbb7ca555fa612375e0",
+      "docs/kaggle_writeup.md": "100644 9b8b6c15ac0a24eb137b29ad071292cc6107eeae",
       "harness.py": "100644 f2b4bd869514a1ad85c6b80d4e4bf3c4365b0c84",
       "ple_config.py": "100644 4bbdeece9a43a77c8a1f730adabe9fcdadad4894",
       "ple_intake.py": "100644 7a610b1cc4af2fbddaf80473870098616b54916c",
@@ -37,8 +39,8 @@
       "tests/test_harness.py": "100644 dafb4f1ff04059961250c3a6fcefc03640d55115",
       "uv.lock": "100644 113e91c33cc049cac2a19808d043644ec92a617a"
     },
-    "commit": "8be036eab5ab82b565eef403166f254653757986",
-    "dirty": true
+    "commit": "fe01daf53aef3e0fbdf67ff42363efbaecd07647",
+    "dirty": false
   },
   "tasks": {
     "frame-extension-method": {
@@ -224,16 +226,42 @@
       "skipped": []
     },
     "heat-rejection-life-cycle-cost": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "lite3-heat-rejection-life-cycle-cost",
       "trial": "heat-rejection-life-cycle-cost__UML2r3H",
       "ended": "ok",
       "reward": 0.121429,
       "tree": "cf2393633eddc7583df2414db2961089d204bba454879d3c8b3d18db2ec17250",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "filesystem/final_batch4__mechanical_task3_ct_heat_lcc__blind/output/submission.zip": "03cf9bc6b94d9f8ea99bfec0748ed46f945e9a71"
       },
       "final_message": "0f76d4073ba04e66bcf0e33b7982ad44f87bb20f",
+      "deleted": [],
+      "skipped": []
+    },
+    "foundation-strategy": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "lite3-foundation-strategy",
+      "trial": "foundation-strategy__tmSd4E8",
+      "ended": "ok",
+      "reward": 0.1125,
+      "tree": "cf2393633eddc7583df2414db2961089d204bba454879d3c8b3d18db2ec17250",
+      "files": {
+        "filesystem/dc_structural__foundation_strategy__blind/output/submission.zip": "6ac1247a66564ec0a1f7f7780d17e834d3978b66"
+      },
+      "final_message": "4eed103ab0365d2e711d58d6efc678fe87542023",
+      "deleted": [],
+      "skipped": []
+    },
+    "fire-test-validation-memo": {
+      "run": "lite3-fire-test-validation-memo",
+      "trial": "fire-test-validation-memo__wbdcSTD",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "332b118439c2ac14bbd6fc50fb49c0cba2e1ba55b07d0e6719bcd0eaad52f94c",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {},
+      "final_message": "77c6ec9e01b976e7f5260b7fed3ec422132f7a7c",
       "deleted": [],
       "skipped": []
     }
