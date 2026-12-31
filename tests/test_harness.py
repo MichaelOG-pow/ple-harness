@@ -309,3 +309,36 @@ def test_parse_deliverables_ignores_templates_and_bare_zip_members():
   assert by_path["/filesystem/disposition_register.csv"].kind == "unknown"
   missing = [d.path for d in ple_intake.missing_outputs(ds)]
   assert missing == ["/filesystem/proj/output/submission.zip"]
+
+
+def test_check_script_flags_ifc_bare_integers(tmp_path):
+  import ple_tools
+  bad_single = tmp_path / "single.ifc"
+  bad_single.write_text("ISO-10303-21;\nDATA;\n#1=IFCRELAGGREGATES('a',$,$,$,#14,(46));\nENDSEC;\n")
+  bad_multi = tmp_path / "multi.ifc"
+  bad_multi.write_text("ISO-10303-21;\nDATA;\n#1=IFCRELAGGREGATES('a',$,$,$,#14,(25,26));\nENDSEC;\n")
+  script = tmp_path / "check.py"
+  script.write_text(ple_tools.CHECK_SCRIPT)
+  proc = subprocess.run([sys.executable, str(script), str(bad_single), str(bad_multi)], capture_output=True, text=True)
+  assert proc.returncode == 0
+  lines = proc.stdout.strip().splitlines()
+  assert len(lines) == 2
+  assert "INVALID: IFC relationship lists use bare integers" in lines[0]
+  assert "INVALID: IFC relationship lists use bare integers" in lines[1]
+
+
+def test_check_script_warns_short_docx_in_zip(tmp_path):
+  import zipfile
+  import ple_tools
+  docx_path = tmp_path / "26_05_73.docx"
+  with zipfile.ZipFile(docx_path, "w") as dz:
+    dz.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>Short spec summary only.</w:t></w:r></w:p></w:body></w:document>")
+  zip_path = tmp_path / "submission.zip"
+  with zipfile.ZipFile(zip_path, "w") as z:
+    z.write(docx_path, "26_05_73.docx")
+  script = tmp_path / "check.py"
+  script.write_text(ple_tools.CHECK_SCRIPT)
+  proc = subprocess.run([sys.executable, str(script), str(zip_path)], capture_output=True, text=True)
+  assert proc.returncode == 0
+  assert "4w" in proc.stdout
+  assert "WARNING: short .docx member(s)" in proc.stdout

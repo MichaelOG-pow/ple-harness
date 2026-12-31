@@ -219,7 +219,54 @@ class ToolBox:
 
 
 CHECK_SCRIPT = r"""
-import json, sys, os, zipfile, csv
+import io, json, re, sys, os, zipfile, csv
+
+def _docx_word_count(zf):
+    try:
+        xml = zf.read("word/document.xml").decode("utf-8", errors="replace")
+        return len(re.sub(r"<[^>]+>", " ", xml).split())
+    except Exception:
+        return None
+
+def _xlsx_sheet_summary(file_or_bytes):
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(file_or_bytes, read_only=True, data_only=True)
+        parts = [f"{name}:{wb[name].max_row}r" for name in wb.sheetnames[:15]]
+        if len(wb.sheetnames) > 15:
+            parts.append(f"+{len(wb.sheetnames)-15}more")
+        wb.close()
+        return ", ".join(parts)
+    except Exception:
+        return None
+
+def _check_ifc_file(path):
+    txt = open(path, encoding="utf-8", errors="replace").read()
+    bad = []
+    for m in re.finditer(r"IFCREL[A-Z]*\([^;]*\);", txt):
+        body = m.group(0)
+        for grp in re.findall(r"\(([^()]*)\)", body):
+            parts = [x.strip() for x in grp.split(",") if x.strip()]
+            if parts and all(x.isdigit() for x in parts):
+                bad.append(grp[:80])
+    if bad:
+        return "INVALID: IFC relationship lists use bare integers instead of #id references: " + "; ".join(bad[:4])
+    if "ISO-10303-21" not in txt[:80]:
+        return "INVALID: not an IFC STEP file"
+    try:
+        import ifcopenshell
+        import ifcopenshell.validate
+    except ImportError:
+        return "ok (ifcopenshell unavailable)"
+    try:
+        f = ifcopenshell.open(path)
+        errs = list(ifcopenshell.validate.run(f))
+        if errs:
+            return "INVALID: IFC schema violations: " + "; ".join(str(e)[:180] for e in errs[:4])
+        return "ok, schema-valid IFC"
+    except Exception as e:
+        return f"INVALID: IFC could not be opened/validated: {type(e).__name__}: {e}"[:240]
+
 for p in sys.argv[1:]:
     if not os.path.exists(p):
         print(f"{p}: MISSING"); continue
@@ -236,6 +283,24 @@ for p in sys.argv[1:]:
             status = f"ok, {len(rows)} rows"
         elif ext == "py":
             compile(open(p, encoding="utf-8").read(), p, "exec")
+            if os.path.basename(p) == "solution.py":
+                import subprocess, tempfile
+                out_ifc = os.path.join(tempfile.mkdtemp(prefix="ple_sol_"), "model.ifc")
+                try:
+                    proc = subprocess.run(["python3", p, out_ifc], cwd=os.path.dirname(p) or ".", capture_output=True, text=True, timeout=90)
+                except Exception as e:
+                    status = f"INVALID: solution.py failed to run: {type(e).__name__}: {e}"[:220]
+                    proc = None
+                if proc is not None and proc.returncode != 0:
+                    status = "INVALID: solution.py exited " + str(proc.returncode) + ": " + (proc.stderr or proc.stdout)[-300:]
+                elif proc is not None and os.path.exists(out_ifc) and os.path.getsize(out_ifc) > 0:
+                    ifc_st = _check_ifc_file(out_ifc)
+                    if ifc_st.startswith("INVALID"):
+                        status = "INVALID: solution.py -> " + ifc_st
+                    else:
+                        status = f"ok, solution.py wrote {ifc_st} ({os.path.getsize(out_ifc)} bytes)"
+                elif proc is not None:
+                    status = "INVALID: solution.py did not write the IFC output path"
         elif ext == "zip":
             z = zipfile.ZipFile(p); bad = z.testzip()
             if bad is not None:
@@ -243,18 +308,61 @@ for p in sys.argv[1:]:
             else:
                 infos = [i for i in z.infolist() if not i.is_dir()]
                 empty = [i.filename for i in infos if i.file_size == 0]
-                listing = ", ".join(f"{i.filename}({i.file_size}B)" for i in infos[:25])
+                short_docx = []
+                member_notes = []
+                for i in infos[:25]:
+                    note = f"{i.filename}({i.file_size}B"
+                    mext = i.filename.rsplit(".", 1)[-1].lower() if "." in os.path.basename(i.filename) else ""
+                    if mext == "docx" and i.file_size > 0:
+                        try:
+                            with zipfile.ZipFile(io.BytesIO(z.read(i.filename))) as dz:
+                                wc = _docx_word_count(dz)
+                            if wc is not None:
+                                note += f", {wc}w"
+                                if wc < 400:
+                                    short_docx.append(f"{i.filename}({wc}w)")
+                        except Exception:
+                            note += ", BAD_DOCX"
+                    elif mext == "xlsx" and i.file_size > 0:
+                        sh = _xlsx_sheet_summary(io.BytesIO(z.read(i.filename)))
+                        if sh:
+                            note += f", sheets=[{sh}]"
+                    note += ")"
+                    member_notes.append(note)
+                listing = ", ".join(member_notes)
                 if len(infos) > 25:
                     listing += f", ... (+{len(infos)-25} more)"
                 status = f"ok, {len(infos)} members: [{listing}]"
                 if empty:
                     status = f"INVALID: empty zip members {empty[:5]}; " + status
-        elif ext in ("docx", "xlsx", "pptx"):
+                if short_docx:
+                    status += f"; WARNING: short .docx member(s) {short_docx[:5]} (<400 words — if based on a guide spec or template, including PDF guides, extract and edit the full guide text in place rather than summarizing)"
+        elif ext == "docx":
+            with zipfile.ZipFile(p) as z:
+                bad = z.testzip()
+                if bad is not None:
+                    status = f"INVALID: corrupt member {bad}"
+                else:
+                    wc = _docx_word_count(z)
+                    status = f"ok, {wc} words" if wc is not None else "ok"
+                    if wc is not None and wc < 400:
+                        status += "; WARNING: short .docx (<400 words — if based on a guide spec or template, including PDF guides, extract and edit the full guide text in place)"
+        elif ext == "xlsx":
+            with zipfile.ZipFile(p) as z:
+                bad = z.testzip()
+            if bad is not None:
+                status = f"INVALID: corrupt member {bad}"
+            else:
+                sh = _xlsx_sheet_summary(p)
+                status = f"ok, sheets=[{sh}]" if sh else "ok"
+        elif ext == "pptx":
             z = zipfile.ZipFile(p); bad = z.testzip()
             status = "ok" if bad is None else f"INVALID: corrupt member {bad}"
         elif ext == "pdf":
             head = open(p, "rb").read(5)
             status = "ok" if head == b"%PDF-" else "not a PDF header"
+        elif ext == "ifc":
+            status = _check_ifc_file(p)
         elif ext in ("md", "txt", "html", "xml", "yaml", "yml"):
             txt = open(p, encoding="utf-8", errors="replace").read()
             if "Draft placeholder written by the harness" in txt:
@@ -280,7 +388,7 @@ async def deterministic_checks(session: Any, deliverables: list[Deliverable]) ->
     cmd = "python3 " + shlex.quote(script_path) + " " + " ".join(
         shlex.quote(d.path) for d in targets
     )
-    result = await session.exec(cmd, timeout_sec=60)
+    result = await session.exec(cmd, timeout_sec=120)
     lines.append("Format checks:")
     lines.append(str(result.get("output") or "").strip())
   missing = missing_outputs(deliverables)
