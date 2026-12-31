@@ -236,9 +236,22 @@ for p in sys.argv[1:]:
             status = f"ok, {len(rows)} rows"
         elif ext == "py":
             compile(open(p, encoding="utf-8").read(), p, "exec")
-        elif ext in ("docx", "xlsx", "pptx", "zip"):
+        elif ext == "zip":
             z = zipfile.ZipFile(p); bad = z.testzip()
-            status = "ok" if bad is None else f"corrupt member {bad}"
+            if bad is not None:
+                status = f"INVALID: corrupt member {bad}"
+            else:
+                infos = [i for i in z.infolist() if not i.is_dir()]
+                empty = [i.filename for i in infos if i.file_size == 0]
+                listing = ", ".join(f"{i.filename}({i.file_size}B)" for i in infos[:25])
+                if len(infos) > 25:
+                    listing += f", ... (+{len(infos)-25} more)"
+                status = f"ok, {len(infos)} members: [{listing}]"
+                if empty:
+                    status = f"INVALID: empty zip members {empty[:5]}; " + status
+        elif ext in ("docx", "xlsx", "pptx"):
+            z = zipfile.ZipFile(p); bad = z.testzip()
+            status = "ok" if bad is None else f"INVALID: corrupt member {bad}"
         elif ext == "pdf":
             head = open(p, "rb").read(5)
             status = "ok" if head == b"%PDF-" else "not a PDF header"

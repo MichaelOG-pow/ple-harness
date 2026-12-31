@@ -262,3 +262,50 @@ def test_e2e_cancel_sends_done():
   assert result["done"] and result["done"]["type"] == "done"
   assert result["done"]["final_message"]
   assert took < 8 + 10
+
+
+def test_compaction_preserves_valid_json_and_tool_pairs():
+  big_cmd = "x" * 5000
+  msgs = [
+      {"role": "system", "content": "sys"},
+      {"role": "user", "content": "task"},
+      {
+          "role": "assistant",
+          "content": None,
+          "tool_calls": [{
+              "id": "call_1",
+              "type": "function",
+              "extra_content": {"google": {"thought_signature": "sig123"}},
+              "function": {"name": "bash", "arguments": json.dumps({"command": big_cmd})},
+          }],
+      },
+      {"role": "tool", "tool_call_id": "call_1", "content": "y" * 4000},
+      {"role": "assistant", "content": "recent"},
+      {"role": "user", "content": "continue"},
+  ]
+  out = harness.compact_to(msgs, target_tokens=1500)
+  for m in out:
+    if m.get("role") == "assistant" and m.get("tool_calls"):
+      for tc in m["tool_calls"]:
+        parsed = json.loads(tc["function"]["arguments"])
+        assert isinstance(parsed, dict)
+        assert tc.get("extra_content", {}).get("google", {}).get("thought_signature") == "sig123"
+  # Ensure no orphaned tool replies
+  for i, m in enumerate(out):
+    if m.get("role") == "tool":
+      assert i > 0 and (out[i - 1].get("role") == "tool" or out[i - 1].get("tool_calls"))
+
+
+def test_parse_deliverables_ignores_templates_and_bare_zip_members():
+  instr = (
+      "Save output to /filesystem/proj/output/submission.zip containing "
+      "disposition_register.csv and issue_plan.csv conforming to "
+      "templates/disposition_register.schema.json."
+  )
+  ds = ple_intake.parse_deliverables(instr, "/filesystem")
+  by_path = {d.path: d for d in ds}
+  assert by_path["/filesystem/proj/output/submission.zip"].kind == "output"
+  assert by_path["/filesystem/templates/disposition_register.schema.json"].kind == "input"
+  assert by_path["/filesystem/disposition_register.csv"].kind == "unknown"
+  missing = [d.path for d in ple_intake.missing_outputs(ds)]
+  assert missing == ["/filesystem/proj/output/submission.zip"]

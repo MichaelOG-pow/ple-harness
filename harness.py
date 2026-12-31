@@ -24,6 +24,7 @@ compaction when the prompt approaches the window, and a hard token guard.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import posixpath
 import re
@@ -83,25 +84,32 @@ MAX_NUDGES = 3
 PLANNER = """You are the planning engineer for a task in a Linux container with no internet access. Bash starts in {workdir}.
 Inspect the instruction and the task files with read-only tools. Do not create, modify or delete any file.
 Then reply, without calling a tool, with a concise plan:
-1. Deliverables: every output file with its exact path and format, and what it must contain.
-2. Inputs: which files hold the data, and what to extract from them.
-3. Method: the engineering steps, codes/standards, units and calculations, done with code rather than by hand.
-4. Checks: deterministic checks that prove each deliverable is correct and complete.
+1. Deliverables: every required output file, archive (e.g. submission.zip) member, worksheet/tab, schema column, and register/log with its exact path and format.
+2. Inputs & templates: which files hold the data, and which existing template files, guide specifications, schemas, or example deliverables must be copied and edited in place (never rewritten from scratch as short summaries).
+3. Method: the engineering steps, codes/standards, units, coordinate systems, and calculations to perform in code.
+4. Verification script: concrete programmatic checks to run before finishing (schema/contract validation, node/edge referential integrity, obstacle clash & source-to-consumer connectivity for 3D/BIM/CAD models, archive member & size checks).
 Respect any instruction such as "do not create any other files"."""
 
 WORKER = """You are an expert professional engineer solving a task in a Linux container with no internet access. Your tools act inside it; bash starts in {workdir}.
 Rules:
-- Read the whole instruction and the files it points to before writing.
+- Read the whole instruction and the files it points to before writing, but budget your turns so you start building deliverables well before half your budget is gone.
 - Put every deliverable exactly at the path, name and format the instruction asks for. If a format is open, prefer .md, .txt, .csv, .json, .docx, .xlsx or .pdf.
-- Compute with code, keep units consistent, and show key numbers.
+- Templates & guide documents: if the workspace contains template files, guide specifications (e.g. .docx, .xlsx, .csv), or schemas, copy and edit them in place preserving their full structure, sections, and boilerplate. Never replace a full guide document or template with a short from-scratch summary.
+- Complete packages & registers: populate every required deliverable, archive member, spreadsheet tab, schema column, and constraint/assumption register row required by the instruction.
+- Compute with code, keep units and coordinate frames consistent, and show key numbers.
+- Programmatic self-verification: merely loading a file without syntax errors is NOT sufficient. Before finishing, write and run a Python verification script that checks: (1) every schema/contract rule and referential-integrity constraint in the task docs; (2) for 3D/BIM/CAD/routing models, zero hard clashes against all structural/equipment obstacles and full connectivity from every service entry/source to every consumer/row; (3) for .zip archives, every required member name, non-trivial size, and inner schema.
 - Follow constraints such as "do not create any other files".
 - Use check_deliverables and reopen what you wrote before finishing.
 - A placeholder file may already exist at a deliverable path; replace it with the real content.
 When done, reply without calling a tool: a short summary of each deliverable, its path, and the key results."""
 
 VERIFIER = """You are an independent reviewer checking an engineer's deliverables in a Linux container. Bash starts in {workdir}. Do not create, modify or delete any file.
-Open every deliverable the task asks for and check it against the task: exact path and name, format, every required section or field, and the key numbers, recomputed where feasible.
-If everything the task requires is present and correct, reply with the single word PASS and nothing else.
+Open every deliverable the task asks for and run a Python verification script against the task requirements and contract/schema docs:
+1. Exact paths, archive (submission.zip) members, file sizes, and required tabs/columns/registers.
+2. Template/guide fidelity: if the workspace has guide documents or templates, verify deliverables preserve their full structure and length rather than being short from-scratch stubs.
+3. Contract, schema, and engineering validity: check referential integrity (e.g., all edge endpoints exist in nodes), units, key calculations, and for 3D/BIM/CAD/routing tasks, verify zero hard clashes against obstacles and full connectivity from service entries to consumers.
+Do NOT reply PASS solely because a file exists or parses without syntax errors.
+If everything the task requires is present and verified correct, reply with the single word PASS and nothing else.
 Otherwise reply with a numbered list of concrete gaps, each specific enough to fix. Do not list optional improvements."""
 
 
@@ -151,9 +159,68 @@ def estimate_tokens(messages: list[dict[str, Any]]) -> int:
   return len(json.dumps(messages)) // 3
 
 
+def _compact_tool_args(args: Any, limit: int = 2000) -> str:
+  """Shrinks a JSON tool-call argument string while keeping it 100% valid JSON."""
+  if not isinstance(args, str):
+    return json.dumps(args if args is not None else {})
+  if len(args) <= limit:
+    try:
+      json.loads(args)
+      return args
+    except ValueError:
+      return json.dumps({"_compacted": True})
+  try:
+    obj = json.loads(args)
+  except ValueError:
+    return json.dumps({"_compacted": True})
+  if isinstance(obj, dict):
+    slim: dict[str, Any] = {}
+    for k, v in obj.items():
+      if isinstance(v, str) and len(v) > 400:
+        slim[k] = v[:220] + "...[compacted]..." + v[-100:]
+      else:
+        slim[k] = v
+    encoded = json.dumps(slim)
+    if len(encoded) <= limit:
+      return encoded
+  return json.dumps({"_compacted": True})
+
+
+def _sanitize_tool_pairs(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+  """Removes orphaned tool replies or assistant tool_calls lacking replies."""
+  out: list[dict[str, Any]] = []
+  i = 0
+  n = len(messages)
+  while i < n:
+    m = messages[i]
+    role = m.get("role")
+    if role == "tool":
+      # Orphaned tool message without a preceding assistant tool_calls.
+      i += 1
+      continue
+    if role == "assistant" and m.get("tool_calls"):
+      expected = [tc.get("id") for tc in m["tool_calls"] if tc.get("id")]
+      j = i + 1
+      replies: list[dict[str, Any]] = []
+      while j < n and messages[j].get("role") == "tool":
+        replies.append(messages[j])
+        j += 1
+      reply_ids = {r.get("tool_call_id") for r in replies}
+      if replies and (not expected or all(eid in reply_ids for eid in expected)):
+        out.append(m)
+        out.extend(replies)
+      elif isinstance(m.get("content"), str) and m["content"].strip():
+        out.append({"role": "assistant", "content": m["content"]})
+      i = j
+      continue
+    out.append(m)
+    i += 1
+  return out
+
+
 def compact(messages: list[dict[str, Any]], keep_recent: int = 6, clip_to: int = 600) -> list[dict[str, Any]]:
-  """Shrinks old tool results and drops old middle turns, keeping the task."""
-  out = [dict(m) for m in messages]
+  """Shrinks old tool results and large tool args safely, keeping valid JSON."""
+  out = copy.deepcopy(messages)
   tail_start = max(2, len(out) - keep_recent)
   for i in range(2, tail_start):
     m = out[i]
@@ -162,39 +229,34 @@ def compact(messages: list[dict[str, Any]], keep_recent: int = 6, clip_to: int =
       m["content"] = c[: clip_to // 2] + "\n[... compacted ...]\n" + c[-clip_to // 4 :]
     if m.get("role") == "assistant" and m.get("tool_calls"):
       for tc in m["tool_calls"]:
-        a = tc.get("function", {}).get("arguments")
-        if isinstance(a, str) and len(a) > 2000:
-          tc["function"]["arguments"] = a[:2000]
-  # If still huge, drop oldest middle turns but never orphan tool replies.
-  while estimate_tokens(out) > 0 and len(out) > keep_recent + 3 and _too_big(out):
-    del out[2]
-    while len(out) > 3 and out[2].get("role") == "tool":
-      del out[2]
-  return out
-
-
-def _too_big(messages: list[dict[str, Any]]) -> bool:
-  return False  # size-based dropping is decided by the caller via compact_to
+        fn = tc.get("function")
+        if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
+          fn["arguments"] = _compact_tool_args(fn["arguments"], 2000)
+  return _sanitize_tool_pairs(out)
 
 
 def compact_to(messages: list[dict[str, Any]], target_tokens: int) -> list[dict[str, Any]]:
   out = compact(messages)
-  keep_recent = 6
   while estimate_tokens(out) > target_tokens and len(out) > 4:
-    # drop the oldest turn after the task message
     idx = 2
     if idx >= len(out) - 2:
       break
+    # Drop one whole turn: if assistant has tool_calls, drop its tool replies too.
     del out[idx]
     while idx < len(out) - 2 and out[idx].get("role") == "tool":
       del out[idx]
-    keep_recent -= 1
+  out = _sanitize_tool_pairs(out)
   if estimate_tokens(out) > target_tokens:
     for m in out[2:]:
       c = m.get("content")
       if isinstance(c, str) and len(c) > 1500:
         m["content"] = c[:1000] + "\n[... compacted ...]"
-  return out
+      if m.get("role") == "assistant" and m.get("tool_calls"):
+        for tc in m["tool_calls"]:
+          fn = tc.get("function")
+          if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
+            fn["arguments"] = _compact_tool_args(fn["arguments"], 800)
+  return _sanitize_tool_pairs(out)
 
 
 class Runner:
@@ -240,6 +302,8 @@ class Runner:
     ]
     last_text = ""
     nudges = 0
+    paced = False
+    reset_400 = False
     for turn in range(max_turns):
       if self.session.cancelled.is_set():
         break
@@ -266,6 +330,23 @@ class Runner:
           await self.log(f"{role}: model error after compaction: {exc}")
           break
       except ModelError as exc:
+        if exc.status == 400 and not reset_400 and len(messages) > 2:
+          reset_400 = True
+          await self.log(f"{role}: HTTP 400; resetting history to clean state and retrying: {exc}")
+          await ple_intake.refresh(self.session, self.deliverables)
+          messages[:] = [
+              messages[0],
+              messages[1],
+              {
+                  "role": "user",
+                  "content": (
+                      "Conversation history was reset after a gateway HTTP 400 error. "
+                      "Inspect existing files on disk and finish all required deliverables.\n\n"
+                      + self.progress_summary()
+                  ),
+              },
+          ]
+          continue
         await self.log(f"{role}: model error: {exc}")
         self.notes.append(f"{role}: model error")
         break
@@ -307,6 +388,24 @@ class Runner:
           joined = "\n\n".join(f"Result of {c['name']}:\n{r}" for c, r in results)
           messages.append({"role": "user", "content": joined})
         await self._progress(role)
+        if (
+            role == "work"
+            and not paced
+            and max_turns >= 20
+            and turn >= int(max_turns * 0.55)
+            and ple_intake.missing_outputs(self.deliverables)
+        ):
+          paced = True
+          missing_list = ", ".join(d.path for d in ple_intake.missing_outputs(self.deliverables))
+          await self.log(f"{role}: pacing reminder at turn {turn + 1}/{max_turns}; still missing {missing_list}")
+          messages.append({
+              "role": "user",
+              "content": (
+                  f"Pacing notice: you have used {turn + 1}/{max_turns} turns and primary deliverables "
+                  f"are still missing ({missing_list}). Wrap up exploration now, generate the deliverables "
+                  "using code, run your verification script, and verify with check_deliverables."
+              ),
+          })
         continue
       finish = reply.get("finish_reason")
       # A worker that stops without doing the work: if tracked deliverables are

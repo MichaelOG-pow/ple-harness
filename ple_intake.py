@@ -52,6 +52,11 @@ _OUTPUT_WORDS = re.compile(
     r"export|store|put|place|named|called|prepare|issue)\b",
     re.I,
 )
+_TEMPLATE_PATH = re.compile(
+    r"(?:^|/)(?:templates?|schemas?|examples?|samples?|reference)/"
+    r"|\.schema\.json$|_template\.",
+    re.I,
+)
 
 
 @dataclasses.dataclass
@@ -107,7 +112,7 @@ def parse_deliverables(instruction: str, workdir: str) -> list[Deliverable]:
     if ext not in KNOWN_EXT:
       return
     resolved = _resolve(raw, workdir)
-    kind = _classify(instruction, start)
+    kind = "input" if _TEMPLATE_PATH.search(raw) or _TEMPLATE_PATH.search(resolved) else _classify(instruction, start)
     prev = found.get(resolved)
     if prev is None:
       found[resolved] = Deliverable(path=resolved, raw=raw, kind=kind)
@@ -123,7 +128,20 @@ def parse_deliverables(instruction: str, workdir: str) -> list[Deliverable]:
     add(inner, m.start(1))
   for m in _NAMED.finditer(instruction):
     add(m.group(1), m.start(1))
-  return list(found.values())
+  items = list(found.values())
+  has_archive_out = any(
+      d.kind == "output" and posixpath.basename(d.path).lower().endswith(".zip")
+      for d in items
+  )
+  if has_archive_out:
+    # Bare filenames without directory separators (e.g. "disposition_register.csv")
+    # mentioned alongside an output submission.zip are typically archive members,
+    # not standalone files at workdir root. Keep tracking them as "unknown" so
+    # the harness does not create junk placeholder files at workdir root.
+    for d in items:
+      if d.kind == "output" and "/" not in d.raw and not d.raw.lower().endswith(".zip"):
+        d.kind = "unknown"
+  return items
 
 
 def output_dirs(instruction: str, workdir: str) -> list[str]:
@@ -194,12 +212,16 @@ async def refresh(session: Any, deliverables: list[Deliverable]) -> None:
 
 
 def missing_outputs(deliverables: list[Deliverable]) -> list[Deliverable]:
-  """Tracked non-input paths that are missing, or outputs that are empty."""
+  """Tracked output paths that are missing or empty.
+
+  If no explicit output paths were classified, falls back to non-input paths.
+  """
+  explicit_outputs = [d for d in deliverables if d.kind == "output"]
+  pool = explicit_outputs if explicit_outputs else [d for d in deliverables if d.kind != "input"]
   return [
       d
-      for d in deliverables
-      if d.kind != "input"
-      and (not d.exists or (d.size == 0 and d.kind == "output"))
+      for d in pool
+      if not d.exists or (d.size == 0 and d.kind == "output")
   ]
 
 
