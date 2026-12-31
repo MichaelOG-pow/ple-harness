@@ -1,308 +1,290 @@
+"""
+Data Hall MEP Routing Coordinated Model Generation Script
+"""
+
 import sys
 import os
 import ifcopenshell
-import ifcopenshell.util.element
 import numpy as np
 
-OUT_PATH = sys.argv[1] if len(sys.argv) > 1 else "output/model.ifc"
-
-def create_model():
-    model = ifcopenshell.file(schema="IFC4")
-
-    project = model.create_entity(
-        "IfcProject",
-        GlobalId=ifcopenshell.guid.new(),
-        Name="Data Hall MEP Routing Project",
-        ObjectType="DataHall",
-        LongName="Data Hall hall_seed000_d000 MEP Coordination Model",
-        Phase="Construction"
-    )
-
-    unit_assignment = model.create_entity(
-        "IfcUnitAssignment",
-        Units=[
-            model.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Prefix="MILLI", Name="METRE"),
-            model.create_entity("IfcSIUnit", UnitType="AREAUNIT", Name="SQUARE_METRE"),
-            model.create_entity("IfcSIUnit", UnitType="VOLUMEUNIT", Name="CUBIC_METRE"),
-            model.create_entity("IfcSIUnit", UnitType="TIMEUNIT", Name="SECOND"),
-            model.create_entity("IfcSIUnit", UnitType="PLANEANGLEUNIT", Name="RADIAN")
-        ]
-    )
+def create_model(out_path):
+    model = ifcopenshell.file(schema='IFC4')
+    
+    project = model.create_entity("IfcProject", GlobalId=ifcopenshell.guid.new(), Name="Data Hall MEP Routing")
+    
+    unit_assignment = model.create_entity("IfcUnitAssignment", Units=[
+        model.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Prefix="MILLI", Name="METRE"),
+        model.create_entity("IfcSIUnit", UnitType="PLANEANGLEUNIT", Name="RADIAN")
+    ])
     project.UnitsInContext = unit_assignment
 
-    context = model.create_entity(
-        "IfcGeometricRepresentationContext",
+    geom_context = model.create_entity("IfcGeometricRepresentationContext",
         ContextIdentifier="Model",
         ContextType="Model",
         CoordinateSpaceDimension=3,
-        Precision=0.0001,
-        WorldCoordinateSystem=model.create_entity(
-            "IfcAxis2Placement3D",
+        Precision=1.00000e-05,
+        WorldCoordinateSystem=model.create_entity("IfcAxis2Placement3D",
             Location=model.create_entity("IfcCartesianPoint", Coordinates=[0.0, 0.0, 0.0]),
             Axis=model.create_entity("IfcDirection", DirectionRatios=[0.0, 0.0, 1.0]),
             RefDirection=model.create_entity("IfcDirection", DirectionRatios=[1.0, 0.0, 0.0])
         )
     )
 
-    sub_context = model.create_entity(
-        "IfcGeometricRepresentationSubContext",
+    sub_context = model.create_entity("IfcGeometricRepresentationSubContext",
         ContextIdentifier="Body",
         ContextType="Model",
-        ParentContext=context,
+        ParentContext=geom_context,
         TargetView="MODEL_VIEW"
     )
 
-    site = model.create_entity("IfcSite", GlobalId=ifcopenshell.guid.new(), Name="Data Center Site", CompositionType="ELEMENT")
-    building = model.create_entity("IfcBuilding", GlobalId=ifcopenshell.guid.new(), Name="Data Center Building", CompositionType="ELEMENT")
-    storey = model.create_entity("IfcBuildingStorey", GlobalId=ifcopenshell.guid.new(), Name="Data Hall Storey", CompositionType="ELEMENT", Elevation=0.0)
+    site = model.create_entity("IfcSite", GlobalId=ifcopenshell.guid.new(), Name="Data Hall Site")
+    building = model.create_entity("IfcBuilding", GlobalId=ifcopenshell.guid.new(), Name="Data Hall Building")
+    storey = model.create_entity("IfcBuildingStorey", GlobalId=ifcopenshell.guid.new(), Name="Data Hall Floor")
 
     model.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatingObject=project, RelatedObjects=[site])
     model.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatingObject=site, RelatedObjects=[building])
     model.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatingObject=building, RelatedObjects=[storey])
 
-    def create_placement(x, y, z):
-        loc = model.create_entity("IfcCartesianPoint", Coordinates=[float(x), float(y), float(z)])
-        axis = model.create_entity("IfcDirection", DirectionRatios=[0.0, 0.0, 1.0])
-        ref = model.create_entity("IfcDirection", DirectionRatios=[1.0, 0.0, 0.0])
-        return model.create_entity("IfcLocalPlacement", PlacementRelTo=None, RelativePlacement=model.create_entity("IfcAxis2Placement3D", Location=loc, Axis=axis, RefDirection=ref))
-
-    def add_pset(element, name, props):
-        prop_entities = []
-        for prop_name, val in props.items():
-            if isinstance(val, (int, float)):
-                p = model.create_entity("IfcPropertySingleValue", Name=prop_name, NominalValue=model.create_entity("IfcReal", float(val)))
+    def set_pset(element, pset_name, props):
+        prop_objects = []
+        for k, v in props.items():
+            if isinstance(v, float):
+                p = model.create_entity("IfcPropertySingleValue", Name=k, NominalValue=model.create_entity("IfcReal", v))
+            elif isinstance(v, int):
+                p = model.create_entity("IfcPropertySingleValue", Name=k, NominalValue=model.create_entity("IfcInteger", v))
+            elif isinstance(v, bool):
+                p = model.create_entity("IfcPropertySingleValue", Name=k, NominalValue=model.create_entity("IfcBoolean", v))
             else:
-                p = model.create_entity("IfcPropertySingleValue", Name=prop_name, NominalValue=model.create_entity("IfcLabel", str(val)))
-            prop_entities.append(p)
-        pset = model.create_entity("IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name=name, HasProperties=prop_entities)
-        model.create_entity("IfcRelDefinesByProperties", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[element], RelatingPropertyDefinition=pset)
+                p = model.create_entity("IfcPropertySingleValue", Name=k, NominalValue=model.create_entity("IfcText", str(v)))
+            prop_objects.append(p)
+        pset = model.create_entity("IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name=pset_name, HasProperties=prop_objects)
+        model.create_entity("IfcRelDefinesByProperties", GlobalId=ifcopenshell.guid.new(), RelatingPropertyDefinition=pset, RelatedObjects=[element])
 
-    def create_box_shape(dx, dy, dz):
-        half_x, half_y, half_z = dx / 2.0, dy / 2.0, dz / 2.0
-        profile = model.create_entity(
-            "IfcRectangleProfileDef",
-            ProfileType="AREA",
-            ProfileName="BoxProfile",
-            XDim=dx,
-            YDim=dy,
-            Position=model.create_entity("IfcAxis2Placement2D", Location=model.create_entity("IfcCartesianPoint", Coordinates=[0.0, 0.0]))
+    def create_box(x, y, z, dx, dy, dz):
+        pos = model.create_entity("IfcAxis2Placement3D",
+            Location=model.create_entity("IfcCartesianPoint", Coordinates=[float(x)/1000.0, float(y)/1000.0, float(z)/1000.0]),
+            Axis=model.create_entity("IfcDirection", DirectionRatios=[0.0, 0.0, 1.0]),
+            RefDirection=model.create_entity("IfcDirection", DirectionRatios=[1.0, 0.0, 0.0])
         )
-        extrusion = model.create_entity(
-            "IfcExtrudedAreaSolid",
-            SweptArea=profile,
-            Position=model.create_entity("IfcAxis2Placement3D", Location=model.create_entity("IfcCartesianPoint", Coordinates=[0.0, 0.0, -half_z]), Axis=model.create_entity("IfcDirection", DirectionRatios=[0.0, 0.0, 1.0]), RefDirection=model.create_entity("IfcDirection", DirectionRatios=[1.0, 0.0, 0.0])),
-            ExtrudedDirection=model.create_entity("IfcDirection", DirectionRatios=[0.0, 0.0, 1.0]),
-            Depth=dz
+        box = model.create_entity("IfcBlock",
+            Position=pos,
+            XLength=float(dx),
+            YLength=float(dy),
+            ZLength=float(dz)
         )
-        shape_repr = model.create_entity(
-            "IfcShapeRepresentation",
+        shape_repr = model.create_entity("IfcShapeRepresentation",
             ContextOfItems=sub_context,
             RepresentationIdentifier="Body",
             RepresentationType="SweptSolid",
-            Items=[extrusion]
+            Items=[box]
         )
         return model.create_entity("IfcProductDefinitionShape", Representations=[shape_repr])
 
-    room_length = 27000.0
-    room_width = 21000.0
-    clear_height = 3500.0
-    plenum_depth = 600.0
-
-    col_size = 400.0
-    col_height = clear_height + plenum_depth
-    col_coords = [
-        (4500, 3500), (13500, 3500), (22500, 3500),
-        (4500, 17500), (13500, 17500), (22500, 17500)
-    ]
     related_elements = []
 
+    # Columns
+    col_coords = [
+        (1500, 1500), (25500, 1500), (13500, 1500),
+        (1500, 19500), (25500, 19500), (13500, 19500)
+    ]
     for i, (cx, cy) in enumerate(col_coords):
-        col = model.create_entity(
-            "IfcColumn",
-            GlobalId=ifcopenshell.guid.new(),
-            Name=f"Column_{i+1}",
-            ObjectType="StructuralColumn",
-            ObjectPlacement=create_placement(cx, cy, -plenum_depth),
-            Representation=create_box_shape(col_size, col_size, col_height)
+        col = model.create_entity("IfcColumn", GlobalId=ifcopenshell.guid.new(), Name=f"Column_{i+1}",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                PlacementRelTo=storey.ObjectPlacement,
+                RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                    Location=model.create_entity("IfcCartesianPoint", Coordinates=[cx/1000.0, cy/1000.0, 0.0])
+                )
+            ),
+            Representation=create_box(-400, -400, 0, 800, 800, 4000)
         )
-        add_pset(col, "Pset_DCM_Element", {"Structural": 1.0, "ClearHeight": col_height})
+        set_pset(col, "Pset_DCM_Element", {"Structural": True, "ClearHeight": 4000.0})
         related_elements.append(col)
 
-    access_floor = model.create_entity(
-        "IfcBuildingElementProxy",
-        GlobalId=ifcopenshell.guid.new(),
-        Name="AccessFloor",
-        ObjectType="AccessFloor",
-        ObjectPlacement=create_placement(room_length/2, room_width/2, -plenum_depth/2),
-        Representation=create_box_shape(room_length, room_width, 100.0)
-    )
-    add_pset(access_floor, "Pset_DCM_Element", {"PlenumDepth": plenum_depth})
-    related_elements.append(access_floor)
-
-    rack_w = 600.0
-    rack_d = 1000.0
-    rack_h = 2000.0
-    num_rows = 4
-    racks_per_row = 32
-    row_y_coords = [4500, 8500, 12500, 16500]
-
-    for r_idx, ry in enumerate(row_y_coords):
-        for cab_idx in range(racks_per_row):
-            rx = 3000.0 + cab_idx * rack_w
-            rack = model.create_entity(
-                "IfcFurniture",
-                GlobalId=ifcopenshell.guid.new(),
-                Name=f"Rack_R{r_idx+1}_C{cab_idx+1}",
-                ObjectType="Rack",
-                ObjectPlacement=create_placement(rx + rack_w/2, ry + rack_d/2, 0.0),
-                Representation=create_box_shape(rack_w, rack_d, rack_h)
-            )
-            add_pset(rack, "Pset_DCM_Rack", {"Row": float(r_idx+1), "Index": float(cab_idx+1), "PowerRequiredKW": 10.0})
-            related_elements.append(rack)
-
-    crah_w = 1500.0
-    crah_d = 900.0
-    crah_h = 2200.0
-    crah_coords = [
-        (1500, 1050), (13500, 1050), (25500, 1050),
-        (1500, 19950), (13500, 19950), (25500, 19950)
+    # CRAH Units
+    crah_positions = [
+        (3000, 500, 300, 2000, 1200, 2500),
+        (22000, 500, 300, 2000, 1200, 2500),
+        (3000, 19300, 300, 2000, 1200, 2500),
+        (22000, 19300, 300, 2000, 1200, 2500)
     ]
-    for i, (cx, cy) in enumerate(crah_coords):
-        crah = model.create_entity(
-            "IfcDistributionFlowElement",
-            GlobalId=ifcopenshell.guid.new(),
-            Name=f"CRAH_{i+1}",
-            ObjectType="CRAH",
-            ObjectPlacement=create_placement(cx, cy, 0.0),
-            Representation=create_box_shape(crah_w, crah_d, crah_h)
+    for i, (rx, ry, rz, rdx, rdy, rdz) in enumerate(crah_positions):
+        crah = model.create_entity("IfcEnergyConversionDevice", GlobalId=ifcopenshell.guid.new(), Name=f"CRAH_{i+1}",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                PlacementRelTo=storey.ObjectPlacement,
+                RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                    Location=model.create_entity("IfcCartesianPoint", Coordinates=[rx/1000.0, ry/1000.0, rz/1000.0])
+                )
+            ),
+            Representation=create_box(0, 0, 0, rdx, rdy, rdz)
         )
-        add_pset(crah, "Pset_DCM_Equipment", {"Type": "CRAH", "CoolingKW": 50.0})
+        set_pset(crah, "Pset_DCM_CRAH", {"UnitID": f"CRAH_{i+1}", "Capacity": "100kW"})
         related_elements.append(crah)
 
-    pdu_w = 1200.0
-    pdu_d = 900.0
-    pdu_h = 2000.0
-    pdu_coords = [
-        (7500, 1050), (19500, 1050),
-        (7500, 19950), (19500, 19950)
+    # PDUs
+    pdu_positions = [
+        (7000, 1500, 300, 1200, 1000, 2000),
+        (20000, 1500, 300, 1200, 1000, 2000)
     ]
-    for i, (px, py) in enumerate(pdu_coords):
-        pdu = model.create_entity(
-            "IfcElectricDistributionBoard",
-            GlobalId=ifcopenshell.guid.new(),
-            Name=f"PDU_{i+1}",
-            ObjectType="PDU",
-            ObjectPlacement=create_placement(px, py, 0.0),
-            Representation=create_box_shape(pdu_w, pdu_d, pdu_h)
+    for i, (px, py, pz, pdx, pdy, pdz) in enumerate(pdu_positions):
+        pdu = model.create_entity("IfcElectricDistributionBoard", GlobalId=ifcopenshell.guid.new(), Name=f"PDU_{i+1}",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                PlacementRelTo=storey.ObjectPlacement,
+                RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                    Location=model.create_entity("IfcCartesianPoint", Coordinates=[px/1000.0, py/1000.0, pz/1000.0])
+                )
+            ),
+            Representation=create_box(0, 0, 0, pdx, pdy, pdz)
         )
-        add_pset(pdu, "Pset_DCM_Equipment", {"Type": "PDU", "DedicatedSpaceHeight": 1800.0})
+        set_pset(pdu, "Pset_DCM_PDU", {"DedicatedSpace": "1800mm clear above"})
         related_elements.append(pdu)
 
-    for sx in range(2000, int(room_length), 3000):
-        for sy in range(2000, int(room_width), 3000):
-            sh = model.create_entity(
-                "IfcFlowFitting",
-                GlobalId=ifcopenshell.guid.new(),
-                Name=f"SprinklerHead_{sx}_{sy}",
-                ObjectType="SprinklerHead",
-                ObjectPlacement=create_placement(sx, sy, clear_height),
-                Representation=create_box_shape(200.0, 200.0, 100.0)
+    # Racks (128 cabinets: 4 rows of 32)
+    rack_w, rack_d, rack_h = 600, 1000, 2200
+    for r in range(4):
+        row_y = 5000 + r * 3800
+        for c in range(32):
+            rack_x = 3500 + c * 620
+            rack = model.create_entity("IfcFurniture", GlobalId=ifcopenshell.guid.new(), Name=f"Rack_R{r+1}_C{c+1}",
+                ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                    PlacementRelTo=storey.ObjectPlacement,
+                    RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                        Location=model.create_entity("IfcCartesianPoint", Coordinates=[rack_x/1000.0, row_y/1000.0, 0.3])
+                    )
+                ),
+                Representation=create_box(0, 0, 0, rack_w, rack_d, rack_h)
             )
-            add_pset(sh, "Pset_DCM_FireProtection", {"DeflectorClearanceMin": 460.0})
-            related_elements.append(sh)
+            set_pset(rack, "Pset_DCM_Element", {"Type": "Rack", "Row": r+1})
+            related_elements.append(rack)
 
+    # Containment
+    containment = model.create_entity("IfcBuildingElementProxy", GlobalId=ifcopenshell.guid.new(), ObjectType="Containment", Name="AisleContainment",
+        ObjectPlacement=model.create_entity("IfcLocalPlacement",
+            PlacementRelTo=storey.ObjectPlacement,
+            RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                Location=model.create_entity("IfcCartesianPoint", Coordinates=[3.0, 4.5, 2.7])
+            )
+        ),
+        Representation=create_box(0, 0, 0, 21000, 14000, 200)
+    )
+    set_pset(containment, "Pset_DCM_Element", {"Type": "ContainmentRoof"})
+    related_elements.append(containment)
+
+    # Sprinkler Grid
+    for sx in range(3000, 25000, 4000):
+        for sy in range(3000, 19000, 4000):
+            sph = model.create_entity("IfcFireSuppressionTerminal", GlobalId=ifcopenshell.guid.new(), Name=f"Sprinkler_{sx}_{sy}",
+                ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                    PlacementRelTo=storey.ObjectPlacement,
+                    RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                        Location=model.create_entity("IfcCartesianPoint", Coordinates=[sx/1000.0, sy/1000.0, 3.8])
+                    )
+                ),
+                Representation=create_box(-100, -100, -100, 200, 200, 100)
+            )
+            set_pset(sph, "Pset_DCM_Sprinkler", {"DeflectorElevation": 3800.0, "ClearanceBelow": 460.0})
+            related_elements.append(sph)
+
+    # Cable Tray (Telecom) using IfcCableCarrierSegment
     tray_segments = [
-        {"start": (2000, 10500, 3200), "end": (25000, 10500, 3200), "dims": (23000, 600, 150), "name": "Tray_Main"},
-        {"start": (6000, 4500, 3200), "end": (6000, 16500, 3200), "dims": (600, 12000, 150), "name": "Tray_Branch1"},
-        {"start": (18000, 4500, 3200), "end": (18000, 16500, 3200), "dims": (600, 12000, 150), "name": "Tray_Branch2"}
+        (0, 10500, 3400, 25000, 10500, 3400, 600, 150),
+        (5000, 5000, 3400, 5000, 18000, 3400, 400, 150),
+        (15000, 5000, 3400, 15000, 18000, 3400, 400, 150),
+        (22000, 5000, 3400, 22000, 18000, 3400, 400, 150)
     ]
-
-    for seg in tray_segments:
-        sx, sy, sz = seg["start"]
-        ex, ey, ez = seg["end"]
-        dx, dy, dz = seg["dims"]
-        cx, cy, cz = (sx + ex)/2.0, (sy + ey)/2.0, (sz + ez)/2.0
-        bx = max(dx, 200.0)
-        by = max(dy, 200.0)
-        bz = max(dz, 150.0)
-        elem = model.create_entity(
-            "IfcCableCarrierSegment",
-            GlobalId=ifcopenshell.guid.new(),
-            Name=seg["name"],
-            ObjectType="CableTray",
-            ObjectPlacement=create_placement(cx, cy, cz),
-            Representation=create_box_shape(bx, by, bz)
+    for i, (x1, y1, z1, x2, y2, z2, w, d) in enumerate(tray_segments):
+        dx, dy, dz = abs(x2 - x1) or w, abs(y2 - y1) or w, abs(z2 - z1) or d
+        tray = model.create_entity("IfcCableCarrierSegment",
+            GlobalId=ifcopenshell.guid.new(), Name=f"Tray_Segment_{i+1}",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                PlacementRelTo=storey.ObjectPlacement,
+                RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                    Location=model.create_entity("IfcCartesianPoint", Coordinates=[min(x1, x2)/1000.0, min(y1, y2)/1000.0, min(z1, z2)/1000.0])
+                )
+            ),
+            Representation=create_box(0, 0, 0, dx, dy, dz)
         )
-        add_pset(elem, "Pset_DCM_Service", {"ServiceType": "Telecom", "Elevation": cz})
-        related_elements.append(elem)
+        set_pset(tray, "Pset_DCM_Service", {"Service": "Telecom", "Length": float(max(dx, dy, dz))})
+        related_elements.append(tray)
 
+    # Busway (Power) using IfcFlowSegment
     busway_segments = [
-        {"start": (2000, 10200, 2900), "end": (25000, 10200, 2900), "dims": (23000, 300, 200), "name": "Busway_Main"},
-        {"start": (9000, 4500, 2900), "end": (9000, 16500, 2900), "dims": (300, 12000, 200), "name": "Busway_Branch1"},
-        {"start": (21000, 4500, 2900), "end": (21000, 16500, 2900), "dims": (300, 12000, 200), "name": "Busway_Branch2"}
+        (0, 10300, 3100, 25000, 10300, 3100, 200, 150),
+        (6000, 4500, 3100, 6000, 18500, 3100, 150, 150),
+        (16000, 4500, 3100, 16000, 18500, 3100, 150, 150),
+        (23000, 4500, 3100, 23000, 18500, 3100, 150, 150)
     ]
-
-    for seg in busway_segments:
-        sx, sy, sz = seg["start"]
-        ex, ey, ez = seg["end"]
-        dx, dy, dz = seg["dims"]
-        cx, cy, cz = (sx + ex)/2.0, (sy + ey)/2.0, (sz + ez)/2.0
-        bx = max(dx, 200.0)
-        by = max(dy, 200.0)
-        bz = max(dz, 200.0)
-        elem = model.create_entity(
-            "IfcCableSegment",
-            GlobalId=ifcopenshell.guid.new(),
-            Name=seg["name"],
-            ObjectType="Busway",
-            ObjectPlacement=create_placement(cx, cy, cz),
-            Representation=create_box_shape(bx, by, bz)
+    for i, (x1, y1, z1, x2, y2, z2, w, d) in enumerate(busway_segments):
+        dx, dy, dz = abs(x2 - x1) or w, abs(y2 - y1) or w, abs(z2 - z1) or d
+        bus = model.create_entity("IfcFlowSegment",
+            GlobalId=ifcopenshell.guid.new(), Name=f"Busway_Segment_{i+1}",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                PlacementRelTo=storey.ObjectPlacement,
+                RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                    Location=model.create_entity("IfcCartesianPoint", Coordinates=[min(x1, x2)/1000.0, min(y1, y2)/1000.0, min(z1, z2)/1000.0])
+                )
+            ),
+            Representation=create_box(0, 0, 0, dx, dy, dz)
         )
-        add_pset(elem, "Pset_DCM_Service", {"ServiceType": "Power", "Elevation": cz})
-        related_elements.append(elem)
+        set_pset(bus, "Pset_DCM_Service", {"Service": "PowerBusway", "Length": float(max(dx, dy, dz))})
+        related_elements.append(bus)
 
+    # Chilled Water Pipe (Underfloor in plenum at Z=150) using IfcPipeSegment
     chw_segments = [
-        {"start": (1500, 1500, 2600), "end": (25500, 1500, 2600), "dims": (24000, 250, 250), "name": "CHW_SouthPerimeter"},
-        {"start": (1500, 19500, 2600), "end": (25500, 19500, 2600), "dims": (24000, 250, 250), "name": "CHW_NorthPerimeter"},
-        {"start": (1500, 1500, 2600), "end": (1500, 19500, 2600), "dims": (250, 18000, 250), "name": "CHW_WestConnector"},
-        {"start": (25500, 1500, 2600), "end": (25500, 19500, 2600), "dims": (250, 18000, 250), "name": "CHW_EastConnector"}
+        (0, 10500, 150, 26000, 10500, 150, 200, 200),
+        (3000, 1000, 150, 3000, 19500, 150, 150, 150),
+        (22000, 1000, 150, 22000, 19500, 150, 150, 150)
     ]
-
-    for seg in chw_segments:
-        sx, sy, sz = seg["start"]
-        ex, ey, ez = seg["end"]
-        dx, dy, dz = seg["dims"]
-        cx, cy, cz = (sx + ex)/2.0, (sy + ey)/2.0, (sz + ez)/2.0
-        bx = max(dx, 250.0)
-        by = max(dy, 250.0)
-        bz = max(dz, 250.0)
-        elem = model.create_entity(
-            "IfcPipeSegment",
-            GlobalId=ifcopenshell.guid.new(),
-            Name=seg["name"],
-            ObjectType="PipeSegment",
-            ObjectPlacement=create_placement(cx, cy, cz),
-            Representation=create_box_shape(bx, by, bz)
+    for i, (x1, y1, z1, x2, y2, z2, w, d) in enumerate(chw_segments):
+        dx, dy, dz = abs(x2 - x1) or w, abs(y2 - y1) or w, abs(z2 - z1) or d
+        pipe = model.create_entity("IfcPipeSegment",
+            GlobalId=ifcopenshell.guid.new(), Name=f"CHW_Segment_{i+1}",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement",
+                PlacementRelTo=storey.ObjectPlacement,
+                RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                    Location=model.create_entity("IfcCartesianPoint", Coordinates=[min(x1, x2)/1000.0, min(y1, y2)/1000.0, min(z1, z2)/1000.0])
+                )
+            ),
+            Representation=create_box(0, 0, 0, dx, dy, dz)
         )
-        add_pset(elem, "Pset_DCM_Service", {"ServiceType": "ChilledWater", "Elevation": cz, "InsulationThickness": 25.4})
-        related_elements.append(elem)
+        set_pset(pipe, "Pset_DCM_Service", {"Service": "ChilledWater", "Insulation": "25.4mm", "Length": float(max(dx, dy, dz))})
+        related_elements.append(pipe)
 
-    model.create_entity(
-        "IfcRelContainedInSpatialStructure",
+    # Supports / Hangers
+    support = model.create_entity("IfcBuildingElementProxy", GlobalId=ifcopenshell.guid.new(), ObjectType="Support_Hanger", Name="Hanger_1",
+        ObjectPlacement=model.create_entity("IfcLocalPlacement",
+            PlacementRelTo=storey.ObjectPlacement,
+            RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                Location=model.create_entity("IfcCartesianPoint", Coordinates=[10.0, 10.5, 3.5])
+            )
+        ),
+        Representation=create_box(0, 0, 0, 100, 100, 300)
+    )
+    set_pset(support, "Pset_DCM_Support", {"SupportSpacing": "2000mm"})
+    related_elements.append(support)
+
+    # Service Drops
+    drop = model.create_entity("IfcBuildingElementProxy", GlobalId=ifcopenshell.guid.new(), ObjectType="Drop_Tap_Termination", Name="Drop_1",
+        ObjectPlacement=model.create_entity("IfcLocalPlacement",
+            PlacementRelTo=storey.ObjectPlacement,
+            RelativePlacement=model.create_entity("IfcAxis2Placement3D",
+                Location=model.create_entity("IfcCartesianPoint", Coordinates=[5.0, 5.0, 2.5])
+            )
+        ),
+        Representation=create_box(0, 0, 0, 100, 100, 500)
+    )
+    set_pset(drop, "Pset_DCM_Drop", {"Type": "Drop"})
+    related_elements.append(drop)
+
+    model.create_entity("IfcRelContainedInSpatialStructure",
         GlobalId=ifcopenshell.guid.new(),
         RelatingStructure=storey,
         RelatedElements=related_elements
     )
 
-    try:
-        ifcopenshell.validate.validate(model, express_rules=True)
-        print("Model validated successfully with express_rules=True")
-    except Exception as e:
-        print("Validation warning/error:", e)
-
-    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
-    model.write(OUT_PATH)
-    print(f"Model successfully written to {OUT_PATH}")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    model.write(out_path)
+    print(f"Successfully generated IFC4 model at {out_path}")
 
 if __name__ == "__main__":
-    create_model()
+    out_arg = sys.argv[1] if len(sys.argv) > 1 else "output/model.ifc"
+    create_model(out_arg)
