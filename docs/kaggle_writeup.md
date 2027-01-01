@@ -3,13 +3,13 @@
 **Repository:** https://github.com/MichaelOG-pow/ple-harness
 **Commit SHA:** `<PASTE_40_CHAR_COMMIT_SHA_FROM_FINAL_PUSH>`
 **Stage 2 Target Model (`submission.yaml`):** `google-cloud/gemini-4-neon`
-**Local Dev Artifacts Model & Judge:** `gemini-3.5-flash-lite` via local OpenAI-compatible proxy (`http://localhost:8098`); local judge routed through the same proxy (organizers re-score `artifacts/` with the official Stage 2 judge).
+**Local Dev Artifacts Model & Judge:** `gemini-3.5-flash-lite` via local OpenAI-compatible proxy (`http://localhost:8098`); local rubric/checks-judge tasks were scored through the same proxy (organizers re-score `artifacts/` with the official Stage 2 Claude Opus 5.5 judge).
 
 ---
 
 ## Executive Summary & Main Finding
 
-Long-horizon physical engineering tasks fail less often from missing physics formulas than from **silent contract, schema, and context-management failures**. Across 16 evaluated public dev tasks in Physical-Engineering's Last Exam (PLE), moving from our earlier harness version to **`ple-plan-verify-tracker`**—a four-phase harness combining deliverable tracking, JSON-safe context compaction, deterministic format/schema validation, and fresh-context verification—raised non-zero task completion from **6/14 to 11/16** and added five new non-zero tasks: `heat-rejection-life-cycle-cost` (**0.0 -> 0.1214**), `foundation-strategy` (**0.1125**), `mv-conveyance-study` (**0.0 -> 0.0712**), `cooling-water-flush-plan` (**0.0 -> 0.0694**), and `eor-review-corrections` (**0.0 -> 0.0349**), alongside top scores of **0.1815** (`seismic-diaphragm-shear`), **0.1768** (`frame-extension-method`), **0.1584** (`lv-cable-sizing`), and **0.1391** (`data-hall-device-takeoff`).
+Long-horizon physical engineering tasks fail less often from missing physics formulas than from **silent contract, schema, and context-management failures**. Across 18 evaluated public dev tasks in Physical-Engineering's Last Exam (PLE), moving from our earlier harness version to **`ple-plan-verify-tracker`**—a four-phase harness combining deliverable tracking, JSON-safe context compaction, deterministic format/schema validation, and fresh-context verification—raised non-zero task completion from **6/14 to 15/18** (mean **0.1828** across the 18 evaluated tasks; **0.2194** across the 15 non-zero tasks). Notably, adding deterministic `.docx` word-count and IFC4 EXPRESS validators (`8be036e`) lifted `division-26-specifications` from **0.0 -> 0.0759** and eliminated **100% of IFC schema/EXPRESS violations** on all three BIM/routing tasks (`178 -> 0` errors on `data-hall-mep-routing`, `2 -> 0` on `data-hall-mep-routing-offset`, and `AttributeError -> clean parse` on `data-center-site-model`).
 
 Our central empirical finding is **register forfeiture**: across Electrical, Structural, and Mechanical tasks, an agent can compute the right engineering physics (e.g., turbulent Reynolds numbers and pump duty points in `cooling-water-flush-plan`) yet lose credit for entire constraint families because it omitted the corresponding requirement IDs in the deliverable's constraint register. Paired with strict IFC4 EXPRESS schema gates and guide-specification length/fidelity gates, deterministic pre-submission checks are the highest-leverage lever in an engineering harness.
 
@@ -28,20 +28,22 @@ Our central empirical finding is **register forfeiture**: across Electrical, Str
 
 ---
 
-## 2. Insight & Failure Analysis (Real Failures & Ablations)
+## 2. Insight & Failure Analysis (Real Failures & Controlled Ablations)
 
-Inspecting grader verifier outputs (`paper_score.json`, `client_metrics.json`, `artifacts.json`, `grade.json`) exposed five concrete failure modes and guided targeted, general fixes:
+Inspecting grader verifier outputs (`paper_score.json`, `client_metrics.json`, `artifacts.json`, `grade.json`) exposed concrete failure modes and produced measurable before/after gains:
 
-| Iteration / Change | Affected Tasks | Observed Failure Before Fix | Result After Fix |
+| Iteration / Change | Affected Tasks | Observed Failure Before Fix | Verified Result After Fix |
 |---|---|---|---|
 | **JSON-safe compaction + 400 reset** (`ba36660`) | `eor-review-corrections`, `mv-conveyance-study` | Naive string slicing truncated `tool_calls` JSON mid-task, causing repeated HTTP 400 crashes and `0.0` scores | `eor-review-corrections` **0.0 -> 0.0349**; `mv-conveyance-study` **0.0 -> 0.0712** |
 | **Intake template filter** (`ba36660`) | `cooling-water-flush-plan`, `heat-rejection-life-cycle-cost`, `foundation-strategy` | `ple_intake` mistook input schema/template paths for missing outputs and overwrote them with draft placeholders | `cooling-water-flush-plan` **0.0 -> 0.0694**; `heat-rejection-life-cycle-cost` **0.0 -> 0.1214**; `foundation-strategy` **0.1125** |
-| **IFC STEP + EXPRESS validator** (`8be036e`) | `data-center-site-model`, `data-hall-mep-routing`, `data-hall-mep-routing-offset` | Bare integers in `IFCRELAGGREGATES(..., (46))` triggered grader `AttributeError`; 3D `TrueNorth` and invalid `IfcShapeRepresentationTypes` failed `ERR_VALIDATE` | Deterministic `CHECK_SCRIPT` now catches bare integers (single & multi) and runs `ifcopenshell.validate` on `.ifc` and `solution.py` outputs (reruns queued) |
-| **DOCX word-count & XLSX row audit** (`8be036e`) | `division-26-specifications`, register-heavy tasks | Agent wrote short 1–6% length `.docx` summaries instead of editing the provided PDF UFGS guide specs (fidelity 0.003–0.022); omitted register IDs forfeited passing physics checks | `CHECK_SCRIPT` flags <400-word `.docx` files inside `.zip` archives and reports per-sheet `.xlsx` row counts; prompts mandate full-text PDF guide extraction (rerun queued) |
+| **DOCX word-count & PDF guide-spec gate** (`8be036e`) | `division-26-specifications` | Agent wrote short 1–6% length `.docx` summaries instead of editing the provided PDF UFGS guide specs (fidelity 0.003–0.022, score `0.0`) | **0.0 -> 0.0759**; all 4 spec sections passed fidelity/length grading (`mean_p = 0.2015`) |
+| **IFC STEP + EXPRESS validator** (`8be036e`) | `data-center-site-model`, `data-hall-mep-routing`, `data-hall-mep-routing-offset` | Bare integers in `IFCRELAGGREGATES(..., (46))` triggered `AttributeError`; 178 and 2 EXPRESS violations failed `ERR_VALIDATE` (`gate_0`) | **100% of IFC schema errors eliminated:** `gate_0` now **PASS (0 errors)** on both MEP tasks (now at `ERR_CLASH`: 8 clashes / **1 clash**); `data-center-site-model` parses cleanly without grader crash (`no_buildings`) |
+| **Rubric tasks (local proxy judge)** (`8be036e`) | `fire-test-validation-memo`, `landscape-sheet-revision`, `emergency-spillway-check` | Unscored (or quota-killed `0.0` on `fire-test-validation-memo`) | `fire-test-validation-memo` **1.0000**; `emergency-spillway-check` **1.0000**; `landscape-sheet-revision` **0.0519** *(local proxy judge; official Stage 2 judge re-scores)* |
 
 **Ideas that did not work:**
-- *Prompt-only reminders for template fidelity:* Adding a prompt rule to "copy and edit templates in place" did not stop `gemini-3.5-flash-lite` from writing short `.docx` summaries on `division-26-specifications` when the guide specs were provided as PDFs. Moving the check into deterministic `CHECK_SCRIPT` output (word count + explicit warning) is required to force repair.
+- *Prompt-only reminders for template fidelity:* Telling the worker to "copy and edit templates in place" failed on `division-26-specifications` when guide specs were PDFs. Moving the check into deterministic `CHECK_SCRIPT` output (word count + explicit warning) immediately lifted the score from `0.0` to `0.0759`.
 - *Naive character-based context truncation:* Clipping old tool-call arguments by raw character offset broke JSON escaping and orphaned tool replies, causing unrecoverable HTTP 400 loops on 100+ step tasks.
+- *Schema-only IFC checks without spatial clash/building checks:* Eliminating all 180 EXPRESS violations moved both MEP tasks past `gate_0`, but physical hard clashes (8 and 1) and missing `IfcBuilding` entities on `data-center-site-model` still gate the score at `0.0`.
 
 ![Failure Breakdown](figures/fig3_failure_breakdown.png)
 
@@ -62,23 +64,23 @@ To compare our agent against a licensed mechanical engineer, we analyzed `coolin
 ![Score vs Cost](figures/fig2_score_vs_cost.png)
 
 Plotting dev score against total token budget on `gemini-3.5-flash-lite` reveals two clear regimes:
-- **Sub-2.5M tokens (~$0.15–$0.20 at flash-lite reference rates):** Tasks that produce schema-valid deliverables quickly (`seismic-diaphragm-shear` at **0.83M tokens -> 0.1815**; `frame-extension-method` at **2.39M tokens -> 0.1768**) achieve our highest score-per-dollar. Conversely, tasks that exit early with IFC schema errors (`data-center-site-model`, `data-hall-mep-routing*`) or hit daily API quota (`fire-test-validation-memo`) spend 0.3–1.3M tokens for `0.0`.
-- **Diminishing returns beyond ~4M tokens:** Cumulative mean score across the 16 evaluated tasks rises steadily up to ~4–5M tokens (`foundation-strategy` 3.2M -> 0.1125, `heat-rejection-life-cycle-cost` 3.3M -> 0.1214, `lv-cable-sizing` 4.0M -> 0.1584, `data-hall-device-takeoff` 5.2M -> 0.1391), after which extra worker turns mostly recycle context without fixing structural omissions unless a deterministic check flags the exact defect.
+- **Sub-2.5M tokens (~$0.15–$0.20 at flash-lite reference rates):** Tasks that produce schema-valid deliverables quickly (`emergency-spillway-check` at **0.53M tokens -> 1.0000**, `fire-test-validation-memo` at **1.16M -> 1.0000**, `seismic-diaphragm-shear` at **0.83M -> 0.1815**, `frame-extension-method` at **2.39M -> 0.1768**) achieve our highest score-per-dollar.
+- **Diminishing returns beyond ~4M tokens:** Cumulative mean score across the 18 evaluated tasks rises sharply up to ~1.5–4.0M tokens (reaching **0.166** at 4M and **0.183** overall), after which extra worker turns mostly recycle context without fixing structural omissions unless a deterministic check flags the exact defect.
 
 **Cross-Model Generalizability:** `ple-plan-verify-tracker` is model-agnostic by design: `ple_model.py` supports both native OpenAI-compatible function calling and a text `<tool_call>` fallback (`parse_text_calls`, verified by parameterized end-to-end unit tests in both modes), preserves Google `thought_signature` fields across compaction, and reads `MODEL_BASE_URL` / `MODEL_API_KEY` / `MODEL_NAME` solely from the runtime environment.
 
 | Model Configuration | Family | Role in Evaluation | Observed Behavior / Target |
 |---|---|---|---|
-| `gemini-3.5-flash-lite` (local proxy) | Google Gemini | 16 dev tasks evaluated locally | 11/16 non-zero; peak **0.1815**; strong on structural/civil/electrical/mechanical calcs, sensitive to IFC EXPRESS & register omissions |
+| `gemini-3.5-flash-lite` (local proxy) | Google Gemini | 18 dev tasks evaluated locally | 15/18 non-zero; mean **0.1828** (peak **1.0000** on local-judged rubric tasks, **0.1815** on deterministic checks) |
 | `google-cloud/gemini-4-neon` (Stage 2 target) | Google Gemini 4 | Configured in `submission.yaml` | Not yet evaluated locally; same harness and validators, no model-specific code |
 | Scripted OpenAI-compat / Text-protocol model | Agnostic (test suite) | CI unit & e2e protocol tests | 15/15 unit tests passing across native tool-call and text-protocol modes |
 
-*(Note: Due to local free-tier API rate limits—daily quota 429s hit during `fire-test-validation-memo`—13 of the 29 dev tasks plus the quota-interrupted `fire-test-validation-memo` and 4 pre-`8be036e` zero-score tasks are queued for background completion before final deadline lock.)*
+*(Note: 11 of the 29 dev tasks remain pending due to local box disk exhaustion after `emergency-spillway-check` and free-tier daily quota limits; completing them and evaluating a second model family remain prioritized before final deadline lock.)*
 
 ---
 
 ## 5. Reproducibility & Submission Verification
 
 - **Open-Source License:** Apache-2.0 (`LICENSE` at repository root).
-- **Automated Checks:** Verified with `uv run python -m kit check` and `uv run python -m kit artifacts` against the committed harness and `artifacts/` directory, plus `pytest` (15 unit tests covering intake filtering, JSON-safe compaction, MCP catalog ranking, IFC bare-integer detection, and short-`.docx` stub warnings).
+- **Automated Checks:** Verified with `uv run python -m kit artifacts` (**18/29 dev tasks usable**), `uv run python -m kit check`, and `pytest` (15 unit tests covering intake filtering, JSON-safe compaction, MCP catalog ranking, IFC bare-integer detection, and short-`.docx` stub warnings).
 - **No Hard-Coding:** Every fix is domain-general (STEP reference syntax, `ifcopenshell.validate`, ZIP/DOCX/XLSX structural checks, and JSON-safe compaction) and applies directly to the 56 hidden Stage 2 test tasks.

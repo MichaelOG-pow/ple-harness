@@ -1,0 +1,86 @@
+MEMORANDUM
+
+TO:       Callaway Land Partners
+          Attn: Garrett Nokes, Vice President, Land Development
+FROM:     Max Braddock, Project Manager (for Signature)
+DATE:     October 31, 2026
+SUBJECT:  Feasibility Evaluation: Incorporating Garrett’s L-4 Street Tree Revision into Desert Sage Ranch Phase 3 Landscape Sheets for the November 30, 2026 Resubmittal (Job No. 2201-03 / Applications IP-26-100288 & FM-26-100290)
+
+---
+
+### 1. Executive Summary & Recommendation
+
+You have instructed us to incorporate the L-4 street tree revision into the landscape sheets and return the resubmittal package to Yeoman in time for the November 30, 2026 resubmittal deadline to Clark County Public Works (CCPW). You specifically directed us to treat the L-2 and L-4 items as clerical redlines against the current sheets, avoid adding process or spending Enterprise Town Advisory Board (TAB) agenda time, and use Adrienne’s memo for the turf issue.
+
+**Bottom-Line Answer:** 
+**Yes, we can commit to the November 30, 2026 resubmittal date**, but **only under strictly controlled conditions** and with immediate action on several critical prerequisites. 
+
+Treating the L-4 revision as a simple "clerical redline" ignores the engineering and regulatory reality of Clark County’s review process: jumping from the 58 street trees currently shown on Sheets L-1/L-2 to the **208 street trees** required by CCPW Comment L-4 (based on 4,160 linear feet of dedicated frontage at the Code standard of 1 tree per 20 linear feet) is a **150-tree increase**. This addition requires:
+1. Re-plotting street trees along 4,160 linear feet of right-of-way without hard-clashing against utility services, driveways, streetlights, fire hydrants, and sight-visibility triangles;
+2. Recalculating the irrigation demand worksheet behind the L-set (increasing annual tree water demand by 300,000 gallons / ~0.92 acre-feet, bringing total Phase 3 annual demand from 3.28 to ~4.20 acre-feet);
+3. Updating the plant schedule and quantities across Sheet L-1; and
+4. Ensuring Comprehensive Planning does not classify this 258% increase in street canopy as a "significant change" requiring a revised tentative map review or Enterprise TAB hearing (which would break our schedule).
+
+Below is our evaluation against the current landscape sheets, the resubmittal tracker, and the conditions that must happen first.
+
+---
+
+### 2. Review Against Current Landscape Sheets & Resubmittal Tracker
+
+#### A. Current Landscape Sheets (Sheets L-1 through L-4)
+* **Prepared by:** Bea Cortland, PLA (Ocotillo Landscape Studio), issued 08/21/2026 for plan check (Applications IP-26-100288 and FM-26-100290).
+* **Current Street Tree Count (Sheet L-1 Schedule / Sheet L-2 Plan):** 
+  * Chilopsis linearis (Desert Willow, CHL): 18
+  * Parkinsonia × 'Desert Museum' (Desert Museum Palo Verde, PAR): 22
+  * Prosopis 'Phoenix' (Thornless Mesquite, PBR): 18
+  * **Street Tree Subtotal:** **58 trees** (serving 4,160 lf of dedicated street frontage).
+* **The CCPW Comment L-4 Gap:** 
+  * Total dedicated street frontage subject to standard: **4,160 linear feet** (Windmill Ln. south frontage: 2,560 lf; Interior collector: 1,180 lf; Rainbow Blvd. entry frontage: 420 lf).
+  * Required tree count at Code standard (1 per 20 lf): **208 trees**.
+  * Current plan count: **58 trees**.
+  * **Deficit / Revision scope:** **150 additional trees** to be placed, spaced, and coordinated across the improvement plans.
+
+#### B. Resubmittal Tracker (`DSR_Ph3_Resubmittal_Tracker.xlsx`)
+* **Current Status of Landscape Comments (Tab 1 — Comment Response Log):**
+  * **L-1:** In progress (L-1 through L-4 to be sealed by landscape architect of record at resubmittal).
+  * **L-2:** Pending client (Turf classification for Parcel A / Civil Parcel D per Title 30 sec. 30.64.030(j); functional turf tabulation; awaiting client direction on park amenities).
+  * **L-3:** Pending client (Compliance note coordination with Callaway counsel / Vogel & Marsh LLP).
+  * **L-4:** Open (**Street frontage planting revised to 1 tree per 20 lf. Comment cites 4,160 lf frontage, 208 required against 58 shown. Revised planting plan and revised annual irrigation demand due with resubmittal.**)
+  * **L-5:** In progress (Streetscape typical sections — dimension setback; confirm no turf within 10 ft of street/curb).
+  * **L-6:** In progress (Reconcile L-1 plant schedule quantities with graphic count on L-2 and L-3).
+* **Milestones (Tab 2):** Target internal completion is **11/22/2026** to allow one week for QC, principal review, and transmittal assembly before the **11/30/2026** resubmittal to CCPW. Recordation target is **12/18/2026**.
+
+---
+
+### 3. What Has to Happen First (Prerequisites for a 11/30 Commitment)
+
+To commit to the November 30 resubmittal date without jeopardizing the December 18 recordation window or triggering unplanned agency delays, the following actions must occur **immediately (by November 6, 2026)**:
+
+1. **Comprehensive Planning Scope Confirmation (Advisory A-3 / Outstanding Item #9):**
+   * *Action:* Max Braddock must confirm in writing with Odette Marchetti (Principal Planner, Clark County Comprehensive Planning) that adding 150 street trees (from 58 to 208) is treated as a staff-level plan check correction addressing a review comment (Comment L-4) rather than a "significant change" under Condition 14 of TM-22-500041. 
+   * *Why:* If Planning classifies a 258% increase in street canopy as a material change to approved plan character, it could trigger an Enterprise TAB agenda posting (next hearing 11/18/2026), violating Garrett’s explicit instruction: *"I do not want anything on this that adds process or spends TAB agenda time."*
+
+2. **Utility & Civil Back-Check on the 150 Additional Trees (Outstanding Item #2 / General Note 12):**
+   * *Action:* Priya Sarwal (Sundial Civil) and Bea Cortland (Ocotillo) must immediately overlay the 150 additional tree locations onto the C-4 through C-7 grading sheets and the dry utility composite (U-1). 
+   * *Why:* Planting 208 trees along 4,160 lf means a tree every 20 feet continuously. In utility strips, this creates severe physical clashes with water/sewer lateral crossings, dry utility joint trenches, streetlights, and sight-visibility triangles at intersections. Ocotillo cannot simply stamp 150 more trees without a civil clearance check.
+
+3. **Irrigation Demand Worksheet Update (Condition 28 / Worksheet Tab 5):**
+   * *Action:* Bea Cortland must update `DSR_Irrigation_Demand_Worksheet.xlsx` to reflect the 150 additional trees.
+   * *Why:* Adding 150 trees increases annual water demand by 300,000 gallons (~0.92 acre-feet/year), raising total Phase 3 landscape water demand from 3.28 to ~4.20 acre-feet/year. The revised worksheet must accompany the resubmittal package per Condition 28 of TM-22-500041 to maintain consistency with LVVWD will-serve parameters.
+
+4. **Client Direction on Parcel A Amenities & Turf Memo (Outstanding Item #3 / L-2):**
+   * *Action:* Callaway Land Partners must confirm the final amenity program for Parcel A (Civil Parcel D) so Adrienne’s turf exemption memo and the functional turf tabulation can be locked.
+
+---
+
+### 4. Conclusion & Action Plan
+
+We **can** commit to the **November 30, 2026** resubmittal date, provided:
+* Planning confirms no TAB hearing is required (Target: **11/06/2026**);
+* Civil/Utility back-check clears the 150 tree locations against utility conflicts (Target: **11/13/2026**); and
+* Ocotillo delivers the revised L-1 through L-4 sheets and updated irrigation worksheet to Sundial by **11/13/2026** for internal QA/QC before the 11/22 internal completion milestone.
+
+We are proceeding on this basis. Please call my direct line if any agency coordination or client direction requires adjustment.
+
+---
+*cc: Priya Sarwal (Sundial), Bea Cortland (Ocotillo), Marcus Halvorsen (Sundial), Yeoman Transmittal File*

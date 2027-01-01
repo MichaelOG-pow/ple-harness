@@ -191,26 +191,31 @@ def make_fig2_score_vs_cost(scores, traj):
     colors = [GREEN if p["score"] >= 0.10 else (AMBER if p["score"] > 0 else RED) for p in pts]
     ax1.scatter(xs, ys, c=colors, s=85, edgecolors=NAVY, linewidths=0.8, zorder=4)
     zero_pts = [p for p in pts if p["score"] <= 0]
+    featured = {
+        "emergency-spillway-check": ("emergency-spillway-check", (0.4, 0.6), "left"),
+        "fire-test-validation-memo": ("fire-test-validation-memo", (0.5, -1.2), "left"),
+        "seismic-diaphragm-shear": ("seismic-shear (0.182)", (0.5, 0.5), "left"),
+        "frame-extension-method": ("frame-ext (0.177)", (0.5, 0.7), "left"),
+        "lv-cable-sizing": ("lv-cable (0.158)", (0.4, 0.6), "left"),
+        "data-hall-device-takeoff": ("dh-takeoff (0.139)", (-0.5, 0.7), "right"),
+    }
     for p in pts:
-        if p["score"] <= 0:
-            continue
-        label = p["id"].replace("data-hall-", "dh-").replace("data-center-", "dc-").replace("-diaphragm-shear", "-shear")
-        ha = "right" if p["tokens_m"] > 4.6 else "left"
-        dx = -0.5 if ha == "right" else 0.5
-        dy = -1.3 if "roof-deck" in p["id"] else (0.5 if "cooling-water" not in p["id"] else -1.1); ha = "right" if (p["tokens_m"] > 4.6 or "cooling-water" in p["id"]) else "left"; dx = -0.5 if ha == "right" else 0.5
-        ax1.annotate(label, (p["tokens_m"], p["score"]), xytext=(dx, dy),
-                     textcoords="offset fontsize", fontsize=7.4, color=NAVY, ha=ha)
+        if p["id"] in featured:
+            lbl, (dx, dy), ha = featured[p["id"]]
+            ax1.annotate(lbl, (p["tokens_m"], p["score"]), xytext=(dx, dy),
+                         textcoords="offset fontsize", fontsize=7.6, color=NAVY, ha=ha)
     if zero_pts:
-        ax1.annotate(f"{len(zero_pts)} zero-score tasks (0–2M tok):\nIFC schema, guide-spec & quota failures",
-                     (1.0, 0.0), xytext=(0.45, 0.016), fontsize=7.5, color=RED,
-                     bbox=dict(boxstyle="round,pad=0.3", fc="#FEF2F2", ec=RED, lw=0.8))
+        ax1.annotate(f"{len(zero_pts)} zero-score IFC tasks:\nschema fixed -> geometry/clash gate",
+                     (2.3, 0.0), xytext=(0.3, 0.42), fontsize=7.8, color=RED,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="#FEF2F2", ec=RED, lw=0.8),
+                     arrowprops=dict(arrowstyle="->", color=RED, lw=1.0))
     ax1.axvline(2.5, color=BLUE, linestyle="--", lw=1.3, alpha=0.75)
-    ax1.text(2.58, 0.205, "Efficiency knee\n(~2.5M tok / ~$0.20)", fontsize=8.2, color=BLUE, va="top")
+    ax1.text(2.58, max(ys + [0.22]) * 1.04, "Efficiency knee\n(~2.5M tok / ~$0.20)", fontsize=8.2, color=BLUE, va="top")
     ax1.set_title("Dev Task Score vs. Compute Budget (Tokens)", fontsize=11.5, fontweight="bold", color=NAVY)
     ax1.set_xlabel("Total Tokens per Task (Millions)", fontsize=9.5, color=SLATE)
     ax1.set_ylabel("Grader Score (0.0 – 1.0)", fontsize=9.5, color=SLATE)
     ax1.set_xlim(-0.3, max(xs + [5.5]) + 0.6)
-    ax1.set_ylim(-0.015, 0.22)
+    ax1.set_ylim(-0.04, max(ys + [0.22]) * 1.12)
     ax1.grid(True, linestyle=":", alpha=0.6)
 
     # Right: Mean Score over Scored Tasks by Token Budget Cap (Scaling Curve)
@@ -236,7 +241,7 @@ def make_fig2_score_vs_cost(scores, traj):
     ax2.set_title("Cumulative Mean Score vs. Per-Task Token Cap", fontsize=11.5, fontweight="bold", color=NAVY)
     ax2.set_xlabel("Per-Task Token Budget Cap (Millions)", fontsize=9.5, color=SLATE)
     ax2.set_ylabel("Cumulative Mean Score (Evaluated Set)", fontsize=9.5, color=SLATE)
-    ax2.set_ylim(0, max(mean_scores + [0.10]) * 1.25)
+    ax2.set_ylim(0, max(mean_scores + [0.15]) * 1.30)
     ax2.grid(True, linestyle=":", alpha=0.6)
     ax2.legend(loc="lower right", fontsize=8.5)
 
@@ -250,7 +255,7 @@ def make_fig3_failure_breakdown(dev_tasks, scores):
     # Categorize all 29 tasks
     domains = ["Structural engineering", "Civil engineering", "Electrical engineering", "Mechanical engineering"]
     short_dom = ["Structural", "Civil", "Electrical", "Mechanical"]
-    cats = ["Scored (> 0)", "Zero: IFC/Schema", "Zero: Guide/Quota", "Pending / Quota"]
+    cats = ["Scored (> 0)", "Zero: IFC/Schema", "Zero: Other", "Pending / Quota"]
     cat_colors = [GREEN, RED, AMBER, "#CBD5E1"]
 
     counts = {c: [0, 0, 0, 0] for c in cats}
@@ -306,10 +311,10 @@ def make_fig3_failure_breakdown(dev_tasks, scores):
         ax2.set_yticks(y)
         ax2.set_yticklabels(names, fontsize=8.5, color=NAVY)
         for bar, v in zip(bars, vals):
-            ax2.text(v + 0.004, bar.get_y() + bar.get_height()/2, f"{v:.4f}",
+            ax2.text(v + max(vals + [0.20]) * 0.015, bar.get_y() + bar.get_height()/2, f"{v:.4f}",
                      va="center", ha="left", fontsize=8.2, fontweight="bold", color=NAVY)
         ax2.axvline(0.138, color=RED, linestyle="--", lw=1.4, label="Pareto frontier threshold (0.138)")
-        ax2.set_xlim(0, max(vals + [0.18]) * 1.22)
+        ax2.set_xlim(0, max(vals + [0.20]) * 1.16)
         ax2.legend(loc="lower right", fontsize=8.3)
     ax2.set_xlabel("Grader Score (0.0 – 1.0)", fontsize=9.5, color=SLATE)
     ax2.set_title("Non-Zero Dev Task Scores Achieved", fontsize=11.2, fontweight="bold", color=NAVY)
