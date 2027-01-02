@@ -192,21 +192,24 @@ def make_fig2_score_vs_cost(scores, traj):
     ax1.scatter(xs, ys, c=colors, s=85, edgecolors=NAVY, linewidths=0.8, zorder=4)
     zero_pts = [p for p in pts if p["score"] <= 0]
     featured = {
-        "emergency-spillway-check": ("emergency-spillway-check", (0.4, 0.6), "left"),
-        "fire-test-validation-memo": ("fire-test-validation-memo", (0.5, -1.2), "left"),
-        "seismic-diaphragm-shear": ("seismic-shear (0.182)", (0.5, 0.5), "left"),
-        "frame-extension-method": ("frame-ext (0.177)", (0.5, 0.7), "left"),
-        "lv-cable-sizing": ("lv-cable (0.158)", (0.4, 0.6), "left"),
-        "data-hall-device-takeoff": ("dh-takeoff (0.139)", (-0.5, 0.7), "right"),
+        "emergency-spillway-check": ("emergency-spillway-check", (-0.15, 0.91)),
+        "fire-test-validation-memo": ("fire-test-validation-memo", (2.62, 0.80)),
+        "fire-solve-convergence": ("fire-solve-convergence", (2.62, 0.89)),
+        "les-mesh-resolution": ("les-mesh-resolution (0.317)", (0.72, 0.33)),
+        "seismic-diaphragm-shear": ("seismic-shear (0.182)", (0.98, 0.22)),
+        "frame-extension-method": ("frame-ext (0.177)", (1.35, 0.12)),
+        "lv-cable-sizing": ("lv-cable (0.158)", (3.40, 0.26)),
+        "data-hall-device-takeoff": ("dh-takeoff (0.139)", (4.55, 0.21)),
     }
     for p in pts:
         if p["id"] in featured:
-            lbl, (dx, dy), ha = featured[p["id"]]
-            ax1.annotate(lbl, (p["tokens_m"], p["score"]), xytext=(dx, dy),
-                         textcoords="offset fontsize", fontsize=7.6, color=NAVY, ha=ha)
+            lbl, pos = featured[p["id"]]
+            ax1.annotate(lbl, (p["tokens_m"], p["score"]), xytext=pos,
+                         textcoords="data", fontsize=7.6, color=NAVY, ha="left",
+                         arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.6))
     if zero_pts:
         ax1.annotate(f"{len(zero_pts)} zero-score IFC tasks:\nschema fixed -> geometry/clash gate",
-                     (2.3, 0.0), xytext=(0.3, 0.42), fontsize=7.8, color=RED,
+                     (2.3, 0.0), xytext=(3.2, 0.48), fontsize=7.8, color=RED,
                      bbox=dict(boxstyle="round,pad=0.3", fc="#FEF2F2", ec=RED, lw=0.8),
                      arrowprops=dict(arrowstyle="->", color=RED, lw=1.0))
     ax1.axvline(2.5, color=BLUE, linestyle="--", lw=1.3, alpha=0.75)

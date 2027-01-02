@@ -1,22 +1,22 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2027-01-01T11:55:28Z",
+  "created": "2027-01-01T14:49:19Z",
   "harness": {
     "name": "ple-plan-verify-tracker",
     "model_api": "google-cloud/gemini-4-neon",
-    "tree": "074984796cbfa8d202b647ec9671c826a4138432668e77a8f6010119d91d6441",
+    "tree": "2b816b79df5e15759441e719aeff52f57e0163121b31a6da42f7d765ea4ec6c6",
     "files": {
       ".gitignore": "100644 c80393ae7db50fe18feb0dab2e5bf6f85573d96f",
       "LICENSE": "100644 de4632b51b4c6eb31072a1d858b764af26be54bd",
       "README.md": "100644 d75feaccf747dcf65940ca7d67c93cfc686ab535",
-      "docs/figures/cover.png": "100644 42ad891e256f299fefa460725d285a1a95d81558",
+      "docs/figures/cover.png": "100644 a5593e70cf026e0f33c9cd376f44974656269e4a",
       "docs/figures/fig1_architecture.png": "100644 ed732c4ba9b3805c1baa2ee83f2d548d02806207",
-      "docs/figures/fig2_score_vs_cost.png": "100644 31cfbdfda28041434beec19afb8b7651e1e579c6",
-      "docs/figures/fig3_failure_breakdown.png": "100644 57612031fa1fdcaed3a7fd267e51daffaca73c92",
-      "docs/generate_figures.py": "100644 dd3f22a71e481e189f79fdf11c353ab1d16586e6",
+      "docs/figures/fig2_score_vs_cost.png": "100644 c3ab005018207381326a10139129405723f437df",
+      "docs/figures/fig3_failure_breakdown.png": "100644 b8938d3047d8b10160d88ebf26184d35a7f35c4d",
+      "docs/generate_figures.py": "100644 92fc5a015916b5046dad04b284c39d9357920159",
       "docs/kaggle_submission_checklist.md": "100644 6b30d83c13c0edfb43bb2dbb7ca555fa612375e0",
-      "docs/kaggle_writeup.md": "100644 dd1b78f98c2e614b307e21b5d70827a8a2ffcc76",
+      "docs/kaggle_writeup.md": "100644 1a94a42fa46ec66b7e9b103719476fe459540a4c",
       "harness.py": "100644 f2b4bd869514a1ad85c6b80d4e4bf3c4365b0c84",
       "ple_config.py": "100644 4bbdeece9a43a77c8a1f730adabe9fcdadad4894",
       "ple_intake.py": "100644 7a610b1cc4af2fbddaf80473870098616b54916c",
@@ -39,7 +39,7 @@
       "tests/test_harness.py": "100644 dafb4f1ff04059961250c3a6fcefc03640d55115",
       "uv.lock": "100644 113e91c33cc049cac2a19808d043644ec92a617a"
     },
-    "commit": "617658800ba02fc2dba57b9644ae6023cb768272",
+    "commit": "a84d5d125c10e2a9db9f9e37750104cfd08cd3ff",
     "dirty": false
   },
   "tasks": {
@@ -286,12 +286,12 @@
       "skipped": []
     },
     "emergency-spillway-check": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "lite3-emergency-spillway-check",
       "trial": "emergency-spillway-check__VxMHJks",
       "ended": "ok",
       "reward": 1.0,
       "tree": "074984796cbfa8d202b647ec9671c826a4138432668e77a8f6010119d91d6441",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "filesystem/Memo_to_Callaway_Spillway_2026-10-31.docx": "79c2c26cfe726408dcd52a634c7ede8713efb8bc",
         "filesystem/make_memo.py": "e44c347bad21bedcab9ed520647f5b5328460f0a",
@@ -299,6 +299,38 @@
         "filesystem/test_table.docx": "91be4dab29ef8361795917bbce1dabf667901eab"
       },
       "final_message": "14a6f0d9f1e3ec3be861b3cc943339df033fd7e6",
+      "deleted": [],
+      "skipped": []
+    },
+    "fire-solve-convergence": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "lite3-fire-solve-convergence",
+      "trial": "fire-solve-convergence__EAcH47J",
+      "ended": "ok",
+      "reward": 1.0,
+      "tree": "2b816b79df5e15759441e719aeff52f57e0163121b31a6da42f7d765ea4ec6c6",
+      "files": {
+        "filesystem/CFDME-2025-041_transient_solve_disposition_revA.docx": "732f4464f47d61dd538e44b583ff52496e76c9fd",
+        "filesystem/make_doc.py": "9635bb121ee2fa77bbb85d4c3d9c70ccf6b34827",
+        "filesystem/test.docx": "f863653b4195d80fdbdf351a334eada859e84582",
+        "filesystem/test_callout.docx": "7744683cc7de8628ccca6fa80ed6b4c2563ba32e",
+        "filesystem/verify_doc.py": "e184aa038d845e397b9f52a1c1461ec589c4d4a7"
+      },
+      "final_message": "ad6d56e9432060320bf91755d919cae68a12e531",
+      "deleted": [],
+      "skipped": []
+    },
+    "les-mesh-resolution": {
+      "run": "lite3-les-mesh-resolution",
+      "trial": "les-mesh-resolution__7dVL6Lz",
+      "ended": "ok",
+      "reward": 0.317073,
+      "tree": "2b816b79df5e15759441e719aeff52f57e0163121b31a6da42f7d765ea4ec6c6",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/CFDME-2025-041_resolution_note_revA.docx": "00615853e3a1cf391a8c70e3a750680ffb0cfab4"
+      },
+      "final_message": "0115e6b215d3c25b30b3f8bc12080af0153d7316",
       "deleted": [],
       "skipped": []
     }
